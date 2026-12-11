@@ -5,10 +5,10 @@
 <meta name="version" content="2026.12.11-r3" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
-<meta name="description" content="实验室安全Step-5 细节复核工作台：多图输入、现场条件、六类风险结构化判断与报告导出。" />
-<title>实验室安全分析工作台 · Step-5 细节复核</title>
+<meta name="description" content="实验室安全组内双模型复核工作台：多图输入、现场条件、六类风险结构化判断与报告导出。" />
+<title>实验室安全分析工作台 · 组内双模型复核</title>
 <meta name="referrer" content="no-referrer" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://lab-safety-group-420079918.butterybat5.chatgpt.site; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
 <link rel="icon" href="data:," />
 <script src="./vision.js"></script>
 <style>
@@ -327,7 +327,7 @@
       <a href="#analysis">分析工作台</a>
       <a href="#results">结果与报告</a>
     </nav>
-    <span class="status-pill"><i></i>Step-5 · 辅助巡查</span>
+    <span class="status-pill"><i></i>组内使用 · 辅助巡查</span>
   </div>
 </header>
 <main>
@@ -375,66 +375,21 @@
           <select id="depth"><option value="fast" selected>快速 · 响应优先（默认）</option><option value="std">标准 · 均衡</option><option value="deep">深度 · 高清细节</option></select>
           <div class="depth-notice show warn" id="depthNotice">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.3 3.9 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
-            <span>快速档保留整图，长边最多 1280 像素。查看小字、线缆或容器细节时建议用深度档。</span>
+            <span>快速档长边上限为 1280 像素。符合尺寸要求时，自动放大台面和地面细节。</span>
           </div>
         </div>
         <div class="field">
-          <label for="model">分析模型</label>
-          <select id="model"><option value="">正在读取模型列表…</option></select>
+          <label for="groupCode">组内访问码</label>
+          <div style="display:flex;gap:8px">
+            <input id="groupCode" type="password" maxlength="32" autocomplete="off" placeholder="输入组内访问码" style="flex:1;min-width:0;font-size:16px" />
+            <button type="button" class="btn btn-secondary" id="verify" style="padding:10px 16px">验证</button>
+          </div>
+          <p id="quota" role="status" style="margin-top:8px;font-size:14px;color:#475569">每日共用 20 次，北京时间零点重置。</p>
         </div>
       </div>
-
-      <div class="custom-api-toolbar">
-        <button class="btn btn-secondary" id="manageCustomApi" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/></svg>
-          管理自定义 API
-        </button>
-        <span id="customApiSummary">首次使用请配置 Step-5 密钥</span>
-      </div>
-      <div class="custom-api-panel" id="customApiPanel" hidden>
-        <div class="custom-api-note">
-          <strong>浏览器直连说明</strong>
-          <span>已预填 Step-5 接口。请确认服务地址，填写该服务的 API Key 后点击“保存并使用”。密钥仅保存在当前标签页的会话中。分析时图片和现场信息直接发往所选接口，请勿上传敏感资料。</span>
-        </div>
-        <div class="custom-model-list" id="customModelList"></div>
-        <form id="customModelForm" class="custom-model-form" autocomplete="off">
-          <input type="hidden" id="customEditId" />
-          <div class="custom-form-grid">
-            <div class="field">
-              <label for="customName">显示名称</label>
-              <input id="customName" type="text" maxlength="60" placeholder="例如：我的 GPT 兼容接口" />
-            </div>
-            <div class="field">
-              <label for="customModelName">模型 ID</label>
-              <input id="customModelName" type="text" maxlength="120" placeholder="例如：gpt-4o-mini" required />
-            </div>
-            <div class="field custom-span-2">
-              <label for="customEndpoint">API Endpoint</label>
-              <input id="customEndpoint" type="text" inputmode="url" placeholder="https://api.example.com/v1/chat/completions" required />
-              <small>填写完整 Chat Completions 地址；若只填写到 /v1，会自动补全 /chat/completions。</small>
-            </div>
-            <div class="field custom-span-2">
-              <label for="customApiKey">API Key</label>
-              <input id="customApiKey" type="password" autocomplete="new-password" placeholder="输入接口 Key；编辑时留空则保留原 Key" />
-            </div>
-            <div class="field">
-              <label for="customMaxTokens">最大输出 Tokens</label>
-              <input id="customMaxTokens" type="number" min="256" max="32000" step="1" value="4500" />
-            </div>
-            <div class="field">
-              <label for="customTemperature">Temperature</label>
-              <input id="customTemperature" type="number" min="0" max="2" step="0.1" value="0.3" />
-            </div>
-          </div>
-          <label class="custom-check"><input id="customJsonMode" type="checkbox" checked /> 启用 JSON mode（接口不支持时可关闭）</label>
-          <div class="custom-form-actions">
-            <button class="btn btn-secondary" id="stepPreset" type="button">填入 Step 5 接口</button>
-            <button class="btn btn-primary" type="submit">保存并使用</button>
-            <button class="btn btn-secondary" id="testCustomApi" type="button">测试连接</button>
-            <button class="btn btn-secondary" id="cancelCustomApi" type="button">收起</button>
-          </div>
-          <div class="custom-test-result" id="customTestResult" role="status" aria-live="polite"></div>
-        </form>
+      <div class="custom-api-note" style="margin-top:12px;font-size:14px;line-height:1.65">
+        <strong>Step-5 识图 · DeepSeek 文字复核</strong>
+        <span>开始分析后，图片与现场条件将发给 Step-5，DeepSeek 仅接收文字结果。请勿上传涉密或个人信息。每次提交计 1 次，取消或分析失败也会计入。验证访问码和复用报告不计次。</span>
       </div>
 
       <div class="field" style="margin-top:16px">
@@ -452,7 +407,7 @@
 
       <div class="field" style="margin-top:16px">
         <label for="scope">台面范围 / 关注点（可选）</label>
-        <textarea id="scope" placeholder="例如：只判断中央操作台，忽略背景货架。"></textarea>
+        <textarea maxlength="240" id="scope" placeholder="例如：只判断中央操作台，忽略背景货架。"></textarea>
       </div>
 
       <div class="section-label">现场条件</div>
@@ -477,7 +432,7 @@
           清空
         </button>
       </div>
-      <div class="status" id="status" role="status" aria-live="polite">正在准备工作台…</div>
+      <div class="status" id="status" role="status" aria-live="polite">请输入组内访问码。</div>
       <div class="error" id="error" role="alert"></div>
     </section>
 
@@ -512,8 +467,8 @@
 </main>
 <footer class="site-footer">
   <span class="footer-brand"><i></i>同济大学 · 工科导论 / C 组阶段性交付</span>
-  <span>模型请求使用你配置的 API 额度 · 请勿上传涉密或个人信息</span>
+  <span>组内共用每日 20 次额度 · 请勿上传涉密或个人信息</span>
 </footer>
-<script src="./app.js"></script>
+<script src="./app.js?v=group1"></script>
 </body>
 </html>
