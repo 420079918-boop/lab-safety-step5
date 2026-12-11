@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.11-r3" />
+<meta name="version" content="2026.12.11-r4" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持组内双模型复核和个人 API，提供多图巡查、六类风险判断与报告导出。" />
@@ -10,7 +10,7 @@
 <meta name="referrer" content="no-referrer" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
 <link rel="icon" href="data:," />
-<script src="./vision.js"></script>
+<script src="./vision.js?v=detail1"></script>
 <style>
   :root{
     --navy:#0f172a;--title:#1e3a8a;--blue:#2563eb;--blue-2:#1d4ed8;--cyan:#06b6d4;
@@ -319,6 +319,25 @@
     .result-toolbar .btn{white-space:nowrap;padding-inline:10px}
     .hero h1{font-size:clamp(22px,6.4vw,29px);text-wrap:balance}
   }
+  .detail-btn{width:100%;margin:7px 0 0;border:1px solid #c7dbff;background:#f3f8ff;color:#174fa5;font:inherit;font-weight:650;font-size:14px;border-radius:8px;padding:7px 4px;cursor:pointer}
+  .detail-btn.on{background:#e0f2fe;border-color:#7dd3fc;color:#075985}
+  .detail-btn:disabled{opacity:.55;cursor:default}
+  .view-hint{color:#475569;font-size:14px;line-height:1.6;margin:10px 0 0}
+  .view-hint:empty{display:none}
+  .detail-dialog{margin:auto;border:0;border-radius:20px;padding:22px;width:min(850px,94vw);box-sizing:border-box;max-height:94dvh;color:#172554;background:white;box-shadow:0 24px 90px #0f172a59}
+  .detail-dialog::backdrop{background:rgba(15,23,42,.68)}
+  .detail-dialog h2{margin:0;font-size:20px}
+  .detail-dialog p{font-size:15px;color:#475569;margin:6px 0 12px;line-height:1.6}
+  .detail-dialog .actions{justify-content:flex-end;margin:0;gap:8px}
+  .detail-dialog .btn{font-size:14px;min-height:42px;padding:8px 13px}
+  #regionStage{position:relative;width:fit-content;margin:auto;max-width:100%;overflow:hidden;touch-action:none;cursor:crosshair;user-select:none;border-radius:10px}
+  #regionImage{display:block;max-width:100%;max-height:53dvh;pointer-events:none}
+  #regionBox{position:absolute;border:2px solid #38bdf8;box-shadow:0 0 0 1px #075985,0 0 0 9999px rgba(2,12,28,.45);pointer-events:none;box-sizing:border-box}
+  #regionBox::before,#regionBox::after{content:'';position:absolute;width:9px;height:9px;background:white;border:1px solid #0369a1;border-radius:2px}
+  #regionBox::before{top:-5px;left:-5px}#regionBox::after{bottom:-5px;right:-5px}
+  #regionHelp{font-size:14px;color:#075985;margin:10px 0 14px}
+  #regionReset{margin-right:auto}#regionReset[hidden]{display:none}
+  @media(max-width:540px){.detail-dialog{padding:16px}.detail-dialog .actions .btn{flex:initial;padding-inline:10px}.detail-dialog h2{font-size:18px}}
 </style>
 </head>
 <body>
@@ -347,7 +366,7 @@
       <h1>多图输入 + 现场条件，<br>逐项给出可复核的风险判断</h1>
       <p class="hero-desc">云端模型按六类实验室安全风险输出结构化结果：状态、等级、画面依据与处置建议。所有判断仅基于可见事实，现场请以人工复核为准。</p>
       <div class="hero-tags">
-        <span class="hero-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 15 5-5 4 4 3-3 6 6"/></svg>多图联合分析</span>
+        <span class="hero-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 15 5-5 4 4 3-3 6 6"/></svg>整图与重点区域识别</span>
         <span class="hero-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>结构化 JSON</span>
         <span class="hero-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>快速 / 标准 / 深度</span>
         <span class="hero-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>一键导出报告</span>
@@ -441,6 +460,7 @@
           <span class="upload-copy"><span class="upload-title" id="dropText">点击选择、拖入图片 / 文件夹，或 Ctrl+V 粘贴</span><span class="upload-hint">JPG / PNG / WebP · 最多 4 张 · 每张 ≤ 20 MB</span></span>
         </label>
         <div class="thumbs" id="thumbs"></div>
+        <p class="view-hint" id="viewHint" role="status"></p>
         <input id="replaceFiles" type="file" accept="image/jpeg,image/png,image/webp" hidden />
       </div>
 
@@ -508,6 +528,20 @@
   <span class="footer-brand"><i></i>同济大学 · 工科导论 / C 组阶段性交付</span>
   <span>组内每日共用 20 次 · 个人 API 独立计费 · 请勿上传敏感信息</span>
 </footer>
-<script src="./app.js?v=dual1"></script>
+<dialog id="regionDialog" class="detail-dialog" aria-labelledby="regionTitle" aria-describedby="regionInstructions">
+  <h2 id="regionTitle">框选重点区域</h2>
+  <p id="regionInstructions">拖动框选，或轻点瓶口、插头等细节。留出周边环境，便于判断物体间的关系。原图会一起分析。</p>
+  <div id="regionStage" role="group" tabindex="0" aria-label="选区位置，可用方向键移动，加减键缩放">
+    <img id="regionImage" alt="待框选的现场原图" draggable="false" />
+    <div id="regionBox"></div>
+  </div>
+  <p id="regionHelp" role="status"></p>
+  <div class="actions">
+    <button class="btn btn-secondary" id="regionReset" type="button">取消框选</button>
+    <button class="btn btn-secondary" id="regionCancel" type="button">返回</button>
+    <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
+  </div>
+</dialog>
+<script src="./app.js?v=detail1"></script>
 </body>
 </html>

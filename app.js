@@ -132,7 +132,7 @@
         .then(digest=>Array.from(new Uint8Array(digest)).join('.'));
       return item.digest;
     }));
-    return JSON.stringify([hashes,model,depth,scope,conditions]);
+    return JSON.stringify([hashes,model,depth,scope,conditions,items.map(item=>item.region||null)]);
   }
   function presentReport(data,run){
     lastResult=data;lastRun=run;render(data);
@@ -166,8 +166,80 @@
   }
 
   function updateDepthNotice(){
-    $('depthNotice').querySelector('span').textContent='长边上限 '+vision.profiles[depthSel.value].edge+' 像素。上传 1–2 张且单图达到 900 × 600 时，自动放大台面和地面细节。';
+    const depth=depthSel.value;
+    $('depthNotice').querySelector('span').textContent='整图长边上限 '+vision.profiles[depth].edge+' 像素。'+
+      (depth==='fast'?'横图优先检查台面和地面，竖图分上下查看。':'单张高清图可加看搁架或画面中部。')+'上传后可框选细节。';
+    updateViews();
   }
+  const regions=()=>images.map(item=>item.region||null);
+  const freeSlots=()=>4-images.length-regions().filter(Boolean).length;
+  function updateViews(){
+    const hint=$('viewHint');
+    if(!images.length||images.some(item=>item.status!=='ready')){hint.textContent='';return;}
+    const views=vision.viewsFor(images,depthSel.value,true,regions());
+    const manual=views.filter(v=>v.manual).length,auto=views.length-images.length-manual;
+    const counts=[images.length+' 张整图'];
+    if(manual)counts.push(manual+' 个框选区域');
+    if(auto)counts.push(auto+' 个自动放大区域');
+    hint.textContent=counts.join(' · ')+'。'+(images.length===4?'已用满 4 个视图，移除一张可框选细节。':
+      '整图和局部在同一请求中识别。'+(images.some(i=>Math.min(i.width,i.height)<480)?'图片较小，建议补拍清晰近景。':''));
+  }
+
+  const dialog=$('regionDialog'),stage=$('regionStage'),selection=$('regionBox');
+  let editing=null,draft=null,anchor=null;
+  const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
+  function selectRegion(cx,cy,w,h){
+    w=clamp(w,0.05,1);h=clamp(h,0.05,1);
+    draft=[clamp(cx-w/2,0,1-w),clamp(cy-h/2,0,1-h),w,h];
+    const [left,top,width,height]=draft.map(n=>n*100+'%');
+    Object.assign(selection.style,{left,top,width,height});
+    const pw=Math.round(w*editing.width),ph=Math.round(h*editing.height);
+    const guide=matchMedia('(pointer: coarse)').matches?'轻点重新定位，拖动可重新框选。':'可用方向键移动，按 + 或 − 调整大小。';
+    $('regionHelp').textContent=pw+' × '+ph+' 像素 · '+(Math.min(pw,ph)<96?'区域较小，建议多留一些周边或补拍近景。':guide);
+  }
+  function openRegion(item,index){
+    if(controller||!images.includes(item)||item.status!=='ready'||(!item.region&&freeSlots()<=0))return;
+    editing=item;anchor=null;
+    $('regionTitle').textContent='图 '+(index+1)+' · 框选重点区域';
+    $('regionImage').src=item.dataUrl;
+    $('regionReset').hidden=!item.region;
+    const [x,y,w,h]=item.region||[0.3,0.3,0.4,0.4];
+    selectRegion(x+w/2,y+h/2,w,h);
+    dialog.showModal();stage.focus({preventScroll:true});
+  }
+  function point(event){
+    const rect=stage.getBoundingClientRect();
+    return [clamp((event.clientX-rect.left)/rect.width,0,1),clamp((event.clientY-rect.top)/rect.height,0,1)];
+  }
+  stage.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    stage.setPointerCapture(e.pointerId);anchor=point(e);
+    selectRegion(...anchor,0.32,0.32);
+  };
+  stage.onpointermove=e=>{
+    if(!anchor||!stage.hasPointerCapture(e.pointerId))return;
+    const [x,y]=point(e),[a,b]=anchor,w=Math.abs(x-a),h=Math.abs(y-b);
+    if(w>0.02||h>0.02)selectRegion((x+a)/2,(y+b)/2,w,h);
+  };
+  stage.onlostpointercapture=()=>{anchor=null;};
+  stage.onkeydown=e=>{
+    const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]};
+    const factor=['+','='].includes(e.key)?1.15:e.key==='-'?1/1.15:1;
+    if(!move[e.key]&&factor===1)return;
+    e.preventDefault();
+    const [dx,dy]=move[e.key]||[0,0],[x,y,w,h]=draft;
+    selectRegion(x+w/2+dx*0.02,y+h/2+dy*0.02,w*factor,h*factor);
+  };
+  function finishRegion(region){
+    if(!editing||controller||!images.includes(editing))return;
+    editing.region=region;editing.detailCache=null;dialog.close();
+    showError('');resetReport();renderThumbs();
+    setStatus(region?'已加入重点区域，将与整图一起识别。':'已恢复自动取景。');
+  }
+  $('regionSave').onclick=()=>finishRegion(draft);
+  $('regionReset').onclick=()=>finishRegion(null);
+  $('regionCancel').onclick=()=>dialog.close();
+  dialog.onclose=()=>{if(!dialog.open){editing=null;anchor=null;$('regionImage').removeAttribute('src');}};
 
   function updateDropText(){
     if(!images.length){dropText.textContent='点击选择、拖入图片 / 文件夹，或 Ctrl+V 粘贴';return;}
@@ -202,6 +274,13 @@
       card.appendChild(preview);
       const info=document.createElement('div');info.className='thumb-info';
       const name=document.createElement('span');name.className='thumb-name';name.textContent=item.name;name.title=item.name;info.appendChild(name);
+      if(item.status==='ready'&&(item.region||freeSlots()>0)){
+        const focus=document.createElement('button');focus.type='button';
+        focus.className='detail-btn'+(item.region?' on':'');focus.disabled=!!controller;
+        focus.textContent=item.region?'已框选 · 调整区域':'框选重点区域';
+        focus.setAttribute('aria-label','图 '+(index+1)+' '+focus.textContent);
+        focus.onclick=()=>openRegion(item,index);info.appendChild(focus);
+      }
       const actions=document.createElement('div');actions.className='thumb-actions';const disabled=!!controller;
       const left=document.createElement('button');left.type='button';left.textContent='←';left.title='前移';left.disabled=disabled||index===0;
       left.addEventListener('click',function(){moveImage(index,index-1);});
@@ -228,7 +307,7 @@
       card.addEventListener('dragend',function(){dragIndex=null;renderThumbs();});
       thumbsEl.appendChild(card);
     });
-    updateDropText();updateRunState();
+    updateDropText();updateRunState();updateViews();
   }
 
   function moveImage(from,to){
@@ -267,8 +346,8 @@
     if(controller)return;
     showError('');const files=Array.from(fileList||[]).filter(function(f){return f&&f.size>=0;});
     if(!files.length){showError('没有找到可添加的图片文件。');return;}
-    const slots=4-images.length;
-    if(slots<=0){showError('最多 4 张图片，请先删除或替换现有图片。');return;}
+    const slots=freeSlots();
+    if(slots<=0){showError('整图与框选区域合计最多 4 个。请先取消框选或移除一张图片。');return;}
     const accepted=[];let skipped=0,tooLarge=0;
     for(const f of files){
       if(!/^image\/(jpeg|png|webp)$/.test(f.type)){skipped++;continue;}
@@ -279,7 +358,7 @@
     const notes=[];
     if(skipped)notes.push('已忽略 '+skipped+' 个非图片文件');
     if(tooLarge)notes.push('已忽略 '+tooLarge+' 个超过 20 MB 的文件');
-    if(files.length>slots&&accepted.length===slots)notes.push('最多保留 4 张，超出部分未添加');
+    if(files.length>slots&&accepted.length===slots)notes.push('整图和框选共用 4 个视图，超出部分未添加');
     if(notes.length)showError(notes.join('；')+'。');
     if(!accepted.length){updateRunState();return;}
     const newItems=accepted.map(function(file){return {id:++imageSeq,name:file.name||'粘贴图片',file:file,dataUrl:'',status:'loading',error:'',loadToken:0};});
@@ -323,7 +402,7 @@
   });
 
   document.addEventListener('paste',function(event){
-    if(controller)return;
+    if(controller||dialog.open)return;
     const items=Array.from(event.clipboardData&&event.clipboardData.items||[]);const files=[];
     items.forEach(function(item){if(item.kind==='file'&&/^image\/(jpeg|png|webp)$/.test(item.type)){const f=item.getAsFile();if(f)files.push(f);}});
     if(!files.length)return;
@@ -352,12 +431,13 @@
     const lines=['# 实验室安全风险分析报告',''];
     lines.push('生成时间：'+lastRun.time);
     lines.push('模型：'+lastRun.model+' · 深度：'+lastRun.depth+' · 用时：'+lastRun.duration+' 秒','');
+    lines.push('识别范围：'+lastRun.coverage,'');
     lines.push('## 概览',lastResult.summary||'','');
     if(lastResult.review)lines.push('## DeepSeek 文字复核',lastResult.review,'');
     (lastResult.findings||[]).forEach(function(f){
       lines.push('## '+(f.category||'类别'));
       lines.push('- 状态：'+(f.status||''));
-      lines.push('- 等级：'+(f.level||''));
+      lines.push('- 等级：'+(f.level==='无'&&['待人工核验','证据不足'].includes(f.status)?'尚未确定':f.level||''));
       lines.push('- 置信度：'+(f.confidence||''));
       lines.push('- 证据来源：'+(f.visibility||'')+((f.sources||[]).length?'（图 '+f.sources.map(function(s){return s.image;}).join('、')+'）':''));
       lines.push('- 画面依据：'+(f.evidence||''));
@@ -388,6 +468,8 @@
   }
   function render(data){
     resultEl.innerHTML='';resultEl.classList.remove('placeholder','is-loading');
+    const coverage=document.createElement('p');coverage.className='panel-sub';coverage.style.marginBottom='10px';
+    coverage.textContent=lastRun.coverage;resultEl.appendChild(coverage);
     const summary=document.createElement('div');summary.className='summary';
     summary.textContent=data.summary||'模型未返回概览。';resultEl.appendChild(summary);
 
@@ -416,7 +498,7 @@
 
       const box=document.createElement('div');box.className='finding '+cls;box.id='finding-'+CATEGORIES.indexOf(f.category);
       const h=document.createElement('h4');const name=document.createElement('span');name.className='cat-name';name.textContent=f.category;h.appendChild(name);
-      const badge=document.createElement('span');badge.className='badge '+cls;badge.textContent=f.status+' · '+f.level;h.appendChild(badge);
+      const badge=document.createElement('span');badge.className='badge '+cls;badge.textContent=f.status+(f.level&&f.level!=='无'?' · '+f.level:'');h.appendChild(badge);
       h.addEventListener('click',function(){locateFinding(f);});box.appendChild(h);
 
       const meta=document.createElement('div');meta.className='finding-meta';
@@ -446,7 +528,7 @@
     const id=++generation, started=performance.now(), depth=depthSel.value;
     const conditions=vision.fields.map(key=>$(key).value);
     const review=true;
-    const views=vision.viewsFor(images,depth,review), scope=$('scope').value.trim();
+    const requested=regions(),views=vision.viewsFor(images,depth,review,requested),scope=$('scope').value.trim();
     const signal=(controller=new AbortController()).signal;
     let phase='正在准备图片', timedOut=false;
     const seconds=()=>((performance.now()-started)/1000).toFixed(1);
@@ -455,7 +537,7 @@
     const timeout=setTimeout(()=>{if(id===generation){timedOut=true;controller.abort();}},depth==='deep'?240000:150000);
     invalidateResult();showError('');runBtn.textContent='停止分析';renderThumbs();update();
     resultEl.classList.remove('placeholder');resultEl.classList.add('is-loading');
-    resultEl.textContent='正在准备 '+images.length+' 张现场图片'+(views.length>images.length?'及台面局部视图':'')+'…';
+    resultEl.textContent='正在准备 '+images.length+' 张现场图片'+(views.length>images.length?'及局部放大视图':'')+'…';
     try{
       const key=await reportKey(images,cfg?[model,cfg.url,cfg.json]:model,depth,scope,conditions).catch(()=>null);
       signal.throwIfAborted();
@@ -471,14 +553,21 @@
         phase='正在通过个人 API 分析六类风险';update();resultEl.textContent=phase+'…';
         data={report:await personalReport(cfg,views,depth,conditions,scope,signal)};
       }else{
-        const urls=await Promise.all(views.map(v=>vision.prepare(v.item,depth,v.region)));
+        const urls=[];
+        for(const v of views){
+          signal.throwIfAborted();
+          urls.push(await vision.prepare(v.item,v.manual?'focus':depth,v.region));
+        }
+        if(urls.reduce((n,url)=>n+url.length,0)>12*1024*1024-4096)
+          throw Error('整图与放大区域合计过大。请降低分析深度或减少图片后重试，本次未提交。');
         signal.throwIfAborted();
         phase='正在识图并复核六类风险';update();resultEl.textContent=phase+'…';
-        data=await groupRequest('analyze',{urls,sizes:images.map(item=>[item.width,item.height]),depth,scope,conditions},signal);
+        data=await groupRequest('analyze',{urls,sizes:images.map(item=>[item.width,item.height]),regions:requested,depth,scope,conditions},signal);
       }
       signal.throwIfAborted();
       if(data.report?.findings?.length!==6)throw Error('未收到完整的六类分析结果。');
       lastRun={model:cfg||data.report.reviewed?model:'Step-5（文字复核未完成）',depth:depthSel.selectedOptions[0].textContent,time:new Date().toLocaleString('zh-CN'),duration:seconds()};
+      lastRun.coverage=images.length+' 张整图'+views.filter(v=>v.region).map(v=>' · 图 '+v.image+(v.manual?' 框选区域':' '+v.label)).join('');
       presentReport(data.report,lastRun);
       if(key&&(cfg||data.report.reviewed)){
         reports.set(key,{data:data.report,run:lastRun,at:Date.now()});
