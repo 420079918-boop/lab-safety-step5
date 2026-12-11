@@ -7,8 +7,95 @@
   let imageSeq=0, dragIndex=null, replaceIndex=null;
 
   const backend='https://lab-safety-group-420079918.butterybat5.chatgpt.site';
-  const model='Step-5 + DeepSeek';
-  let verified=false;
+  const groupModel='Step-5 + DeepSeek';
+  let verified=false,personal=false,testing=false,verifying=false;
+  const endpoint=$('endpoint'),modelId=$('modelId'),apiKey=$('apiKey'),jsonMode=$('jsonMode');
+  const personalFields=[endpoint,modelId,apiKey,jsonMode];
+  const modes=[$('groupMode'),$('personalMode')];
+  function testMessage(message='',ok=false){
+    $('testResult').textContent=message;
+    $('testResult').className='custom-test-result'+(message?(ok?' show ok':' show err'):'');
+  }
+  function personalConfig(){
+    let url;
+    try{url=new URL(endpoint.value.trim());}catch{throw Error('请填写完整的 HTTPS 接口地址。');}
+    if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||
+       url.origin===backend||url.origin===location.origin){
+      throw Error('请填写服务商的 HTTPS 接口地址，不要在地址中包含凭据、查询参数或片段。');
+    }
+    url.pathname=url.pathname.replace(/\/+$/,'');
+    if(url.pathname==='/'||url.pathname==='')url.pathname='/v1/chat/completions';
+    else if(url.pathname.endsWith('/v1'))url.pathname+='/chat/completions';
+    const id=modelId.value.trim(),key=apiKey.value.trim();
+    if(!id||!key)throw Error('请填写视觉模型 ID 和个人 API Key。');
+    if(!/^[\x21-\x7e]+$/.test(key))throw Error('密钥包含空格或非英文字符，请检查后重试。');
+    return {url:url.href,id,key,json:jsonMode.checked};
+  }
+  function switchMode(usePersonal){
+    if(controller||testing||verifying||personal===usePersonal)return;
+    personal=usePersonal;
+    modes.forEach((button,i)=>button.setAttribute('aria-pressed',String(personal===(i===1))));
+    $('groupPanel').hidden=$('groupNote').hidden=personal;
+    $('personalPanel').hidden=$('personalModel').hidden=!personal;
+    reports.clear();resetReport();showError('');testMessage();updateRunState();
+    setStatus(personal?'填写个人接口、模型 ID 和密钥后即可分析。':verified?'组内访问码已验证。':'请输入组内访问码。');
+  }
+  modes[0].onclick=()=>switchMode(false);
+  modes[1].onclick=()=>switchMode(true);
+  function configChanged(){
+    reports.clear();resetReport();showError('');testMessage();updateRunState();
+    setStatus('个人 API 配置已更新。');
+  }
+  for(const el of personalFields)el.addEventListener('input',()=>{
+    // A key entered for one host must never follow an edited destination.
+    if(el===endpoint)apiKey.value='';
+    configChanged();
+  });
+  $('forgetApi').onclick=()=>{
+    endpoint.value=modelId.value=apiKey.value='';jsonMode.checked=true;
+    configChanged();setStatus('个人 API 配置已清除。');
+  };
+  async function direct(config,messages,signal,test=false){
+    const body={model:config.id,messages,stream:false,max_tokens:test?64:8192};
+    if(!test&&config.json)body.response_format={type:'json_object'};
+    if(!test&&/^step-5(?:-preview)?$/i.test(config.id)){
+      body.reasoning_effort='low';body.temperature=0.1;
+    }
+    let response;
+    try{
+      response=await fetch(config.url,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal,
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+config.key},body:JSON.stringify(body)});
+    }catch(e){
+      if(signal.aborted)throw signal.reason;
+      throw Error('无法直连接口，请检查地址、网络和服务商的跨域访问（CORS）设置。');
+    }
+    const hints={400:'请检查模型、图片支持及 JSON 模式。',401:'请检查 API Key。',403:'请检查模型权限。',404:'请核对接口地址和模型 ID。',429:'请检查个人额度或稍后再试。'};
+    if(!response.ok)throw Error('个人接口返回 HTTP '+response.status+'。'+(hints[response.status]||'请检查服务商状态。'));
+    const data=await response.json().catch(()=>null),choice=data?.choices?.[0];
+    if(data?.error||!choice?.message)throw Error('请确认接口支持 Chat Completions 非流式响应。');
+    if(test)return;
+    const text=choice.message.content;
+    if(choice.finish_reason==='length')throw Error('模型输出达到上限，请减少图片或更换模型。');
+    if(typeof text!=='string'||!text.trim())throw Error('模型没有返回可解析的文字报告。');
+    return text.split(config.key).join('[已隐藏]');
+  }
+  $('testApi').onclick=async()=>{
+    if(!personal||testing||controller)return;
+    testing=true;updateRunState();testMessage('正在测试文字连接…',true);
+    try{
+      const cfg=personalConfig();
+      await direct(cfg,[{role:'user',content:'只回复 OK'}],AbortSignal.timeout(25000),true);
+      testMessage('已连接 '+new URL(cfg.url).hostname+'。图片识别能力需在分析时确认。',true);
+    }catch(e){testMessage(e.name==='TimeoutError'?'接口测试超时，请稍后再试。':e.message);}
+    finally{testing=false;updateRunState();}
+  };
+  async function personalReport(cfg,views,depth,conditions,scope,signal){
+    const messages=await vision.messages(views,depth,conditions,scope,true);
+    const text=await direct(cfg,messages,signal);
+    signal.throwIfAborted();
+    try{return vision.parse(text,views,conditions);}
+    catch{throw Error('个人模型未返回完整的六类风险报告，请确认模型支持图片和 JSON 输出。');}
+  }
   function quota(n){$('quota').textContent='今日组内剩余 '+n+' / 20 次，北京时间零点重置。';}
   async function groupRequest(path,data,signal){
     let response;
@@ -24,13 +111,13 @@
   code.addEventListener('input',()=>{verified=false;reports.clear();resetReport();showError('');$('quota').textContent='请输入访问码后验证。';updateRunState();});
   code.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();verify.click();}});
   verify.addEventListener('click',async()=>{
-    if(controller||!code.value.trim())return;
-    verified=false;showError('');verify.disabled=code.disabled=true;verify.textContent='验证中';updateRunState();
+    if(personal||controller||verifying||!code.value.trim())return;
+    verifying=true;verified=false;showError('');verify.textContent='验证中';updateRunState();
     try{
       const data=await groupRequest('check',{},AbortSignal.timeout(15000));
       verified=true;setStatus(data.remaining?'验证通过，可上传图片开始分析。':'今日分析额度已用完。');
     }catch(e){verified=false;showError(e.name==='TimeoutError'?'验证超时，请重试。':e.message);setStatus('请核对访问码或网络。');}
-    finally{verify.textContent='验证';code.disabled=false;updateRunState();}
+    finally{verifying=false;verify.textContent='验证';updateRunState();}
   });
 
   const vision=window.LabVision;
@@ -67,10 +154,14 @@
   }
   function updateRunState(){
     const ready=images.length>0 && images.every(function(item){return item.status==='ready';});
-    runBtn.disabled=controller?false:!(ready && verified);
+    const configured=personal?!!(endpoint.value.trim()&&apiKey.value.trim()&&modelId.value.trim()):verified;
+    runBtn.disabled=controller?false:!(ready&&configured&&!testing&&!verifying);
     filesInput.disabled=!!controller;replaceInput.disabled=!!controller;$('reuse').disabled=!!controller;
     for(const el of controls) el.disabled=!!controller;
-    if(verify.textContent!=='验证中'){code.disabled=!!controller;verify.disabled=!!controller||!code.value.trim();}
+    const busy=!!controller||verifying||testing;
+    for(const el of modes)el.disabled=busy;
+    for(const el of [...personalFields,$('testApi'),$('forgetApi')])el.disabled=busy||!personal;
+    code.disabled=busy||personal;verify.disabled=busy||personal||!code.value.trim();
     dropZone.classList.toggle('is-busy',!!controller);dropZone.setAttribute('aria-disabled',controller?'true':'false');
   }
 
@@ -261,7 +352,8 @@
     const lines=['# 实验室安全风险分析报告',''];
     lines.push('生成时间：'+lastRun.time);
     lines.push('模型：'+lastRun.model+' · 深度：'+lastRun.depth+' · 用时：'+lastRun.duration+' 秒','');
-    lines.push('## 概览',lastResult.summary||'','','## DeepSeek 文字复核',lastResult.review||'未完成','');
+    lines.push('## 概览',lastResult.summary||'','');
+    if(lastResult.review)lines.push('## DeepSeek 文字复核',lastResult.review,'');
     (lastResult.findings||[]).forEach(function(f){
       lines.push('## '+(f.category||'类别'));
       lines.push('- 状态：'+(f.status||''));
@@ -347,13 +439,16 @@
 
   runBtn.addEventListener('click',async function(){
     if(controller){controller.abort();return;}
-    if(!images.length||!images.every(item=>item.status==='ready')||!verified)return;
+    if(!images.length||!images.every(item=>item.status==='ready')||testing||verifying||(!personal&&!verified))return;
+    let cfg=null;
+    try{if(personal)cfg=personalConfig();}catch(e){showError(e.message);return;}
+    const model=cfg?'个人 API · '+cfg.id:groupModel;
     const id=++generation, started=performance.now(), depth=depthSel.value;
     const conditions=vision.fields.map(key=>$(key).value);
     const review=true;
     const views=vision.viewsFor(images,depth,review), scope=$('scope').value.trim();
     const signal=(controller=new AbortController()).signal;
-    let answer='', phase='正在准备图片', timedOut=false;
+    let phase='正在准备图片', timedOut=false;
     const seconds=()=>((performance.now()-started)/1000).toFixed(1);
     const update=()=>{if(id===generation)setStatus(phase+' · '+Math.floor((performance.now()-started)/1000)+' 秒');};
     const timer=setInterval(update,1000);
@@ -362,7 +457,7 @@
     resultEl.classList.remove('placeholder');resultEl.classList.add('is-loading');
     resultEl.textContent='正在准备 '+images.length+' 张现场图片'+(views.length>images.length?'及台面局部视图':'')+'…';
     try{
-      const key=await reportKey(images,model,depth,scope,conditions).catch(()=>null);
+      const key=await reportKey(images,cfg?[model,cfg.url,cfg.json]:model,depth,scope,conditions).catch(()=>null);
       signal.throwIfAborted();
       for(const [k,entry] of reports)if(Date.now()-entry.at>600000)reports.delete(k);
       const previous=reports.get(key);
@@ -371,15 +466,21 @@
         setStatus('已复用本页报告（'+previous.run.time+'），未再次上传。取消勾选复用即可重新识别。');
         return;
       }
-      const urls=await Promise.all(views.map(v=>vision.prepare(v.item,depth,v.region)));
-      signal.throwIfAborted();
-      phase='正在识图并复核六类风险';update();resultEl.textContent=phase+'…';
-      const data=await groupRequest('analyze',{urls,sizes:images.map(item=>[item.width,item.height]),depth,scope,conditions},signal);
+      let data;
+      if(cfg){
+        phase='正在通过个人 API 分析六类风险';update();resultEl.textContent=phase+'…';
+        data={report:await personalReport(cfg,views,depth,conditions,scope,signal)};
+      }else{
+        const urls=await Promise.all(views.map(v=>vision.prepare(v.item,depth,v.region)));
+        signal.throwIfAborted();
+        phase='正在识图并复核六类风险';update();resultEl.textContent=phase+'…';
+        data=await groupRequest('analyze',{urls,sizes:images.map(item=>[item.width,item.height]),depth,scope,conditions},signal);
+      }
       signal.throwIfAborted();
       if(data.report?.findings?.length!==6)throw Error('未收到完整的六类分析结果。');
-      lastRun={model:data.report.reviewed?model:'Step-5（文字复核未完成）',depth:depthSel.selectedOptions[0].textContent,time:new Date().toLocaleString('zh-CN'),duration:seconds()};
+      lastRun={model:cfg||data.report.reviewed?model:'Step-5（文字复核未完成）',depth:depthSel.selectedOptions[0].textContent,time:new Date().toLocaleString('zh-CN'),duration:seconds()};
       presentReport(data.report,lastRun);
-      if(key&&data.report.reviewed){
+      if(key&&(cfg||data.report.reviewed)){
         reports.set(key,{data:data.report,run:lastRun,at:Date.now()});
         if(reports.size>8)reports.delete(reports.keys().next().value);
       }
@@ -389,7 +490,6 @@
       renderEmpty();
       if(signal.aborted&&!timedOut){setStatus('分析已停止。');return;}
       showError(timedOut?'分析超时，请减少图片或更换模型。':err.message);
-      if(answer){rawEl.textContent=answer;rawEl.style.display='block';}
       setStatus('分析未完成 · '+seconds()+' 秒');
     }finally{
       clearTimeout(timeout);clearInterval(timer);

@@ -5,10 +5,10 @@
 <meta name="version" content="2026.12.11-r3" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
-<meta name="description" content="实验室安全组内双模型复核工作台：多图输入、现场条件、六类风险结构化判断与报告导出。" />
-<title>实验室安全分析工作台 · 组内双模型复核</title>
+<meta name="description" content="实验室安全分析工作台支持组内双模型复核和个人 API，提供多图巡查、六类风险判断与报告导出。" />
+<title>实验室安全分析工作台 · 组内与个人 API</title>
 <meta name="referrer" content="no-referrer" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://lab-safety-group-420079918.butterybat5.chatgpt.site; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
 <link rel="icon" href="data:," />
 <script src="./vision.js"></script>
 <style>
@@ -119,6 +119,16 @@
   .panel-head h2{margin:0;color:var(--title);font-size:20px;line-height:1.35;letter-spacing:-.01em}
   .panel-sub{margin:4px 0 0;color:var(--muted);font-size:13px;line-height:1.55}
   .control-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .mode-switch{display:flex;background:#eff4fb;border:1px solid #dbe6f6;border-radius:14px;gap:4px;padding:4px;margin-bottom:18px}
+  .mode-switch button{flex:1;padding:10px 3px;border:1px solid transparent;border-radius:10px;color:#475569;background:none;font-size:14px;font-weight:700;cursor:pointer}
+  .mode-switch button[aria-pressed="true"]{background:white;border-color:#d6e4fc;color:#1d4ed8;box-shadow:0 2px 5px #1e3a8a12}
+  .mode-switch button:disabled{cursor:default;opacity:.7}
+  #personalPanel[hidden],#groupNote[hidden],#personalModel[hidden],#groupPanel[hidden]{display:none}
+  #personalPanel .field+ .field{margin-top:12px}
+  #personalPanel .custom-api-note,#personalPanel .custom-test-result,#personalPanel .btn{font-size:14px}
+  #personalPanel input:not([type=checkbox]),#personalModel input{font-size:16px}
+  #personalPanel .custom-api-note{margin:0 0 12px;overflow-wrap:anywhere}
+  #personalPanel .custom-check{font-size:13px}
   .field{min-width:0}
   .field label:not(.upload-zone){display:block;margin:0 0 7px;color:#475569;font-size:13px;font-weight:700}
   select,textarea{
@@ -327,7 +337,7 @@
       <a href="#analysis">分析工作台</a>
       <a href="#results">结果与报告</a>
     </nav>
-    <span class="status-pill"><i></i>组内使用 · 辅助巡查</span>
+    <span class="status-pill"><i></i>六类风险 · 辅助巡查</span>
   </div>
 </header>
 <main>
@@ -369,6 +379,10 @@
         <div><h2>素材与现场条件</h2><p class="panel-sub">上传图片并补充观察条件，帮助模型更准确地判断现场风险。</p></div>
       </div>
 
+      <div class="mode-switch" role="group" aria-label="选择分析方式">
+        <button type="button" id="groupMode" aria-pressed="true" aria-controls="groupPanel groupNote">组内服务</button>
+        <button type="button" id="personalMode" aria-pressed="false" aria-controls="personalPanel personalModel">使用自己的 API</button>
+      </div>
       <div class="control-grid">
         <div class="field">
           <label for="depth">分析深度</label>
@@ -378,7 +392,7 @@
             <span>快速档长边上限为 1280 像素。符合尺寸要求时，自动放大台面和地面细节。</span>
           </div>
         </div>
-        <div class="field">
+        <div class="field" id="groupPanel">
           <label for="groupCode">组内访问码</label>
           <div style="display:flex;gap:8px">
             <input id="groupCode" type="password" maxlength="32" autocomplete="off" placeholder="输入组内访问码" style="flex:1;min-width:0;font-size:16px" />
@@ -386,8 +400,33 @@
           </div>
           <p id="quota" role="status" style="margin-top:8px;font-size:14px;color:#475569">每日共用 20 次，北京时间零点重置。</p>
         </div>
+        <div class="field" id="personalModel" hidden>
+          <label for="modelId">视觉模型 ID</label>
+          <input type="text" id="modelId" maxlength="160" placeholder="服务商提供的识图模型 ID" autocomplete="off" spellcheck="false" />
+        </div>
       </div>
-      <div class="custom-api-note" style="margin-top:12px;font-size:14px;line-height:1.65">
+      <div id="personalPanel" class="custom-api-panel" hidden>
+        <div class="custom-api-note">
+          <strong>浏览器直连 · 使用个人额度</strong>
+          <span>无需组内访问码。图片和密钥只发往下方接口，不经过组内后端。密钥仅在当前页面使用，刷新后清除。请使用可信的 HTTPS 接口和限额密钥。</span>
+        </div>
+        <div class="field">
+          <label for="endpoint">接口地址（兼容 OpenAI Chat Completions）</label>
+          <input id="endpoint" type="text" inputmode="url" maxlength="500" placeholder="https://api.example.com/v1" autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="field">
+          <label for="apiKey">个人 API Key</label>
+          <input id="apiKey" type="password" autocomplete="new-password" placeholder="填写该服务商签发的密钥" maxlength="1024" />
+        </div>
+        <label class="custom-check"><input id="jsonMode" type="checkbox" checked /> 启用 JSON 模式（接口不支持时可关闭）</label>
+        <div class="custom-form-actions">
+          <button type="button" class="btn btn-secondary" id="testApi">测试连接</button>
+          <button type="button" class="btn btn-secondary" id="forgetApi">清除配置</button>
+        </div>
+        <div class="custom-test-result" id="testResult" role="status"></div>
+        <p class="panel-sub" style="margin-top:10px">地址以 /v1 结尾时自动补全 /chat/completions。服务商须允许本页跨域访问（CORS）。测试仅发送文字，可能产生少量费用。</p>
+      </div>
+      <div id="groupNote" class="custom-api-note" style="margin-top:12px;font-size:14px;line-height:1.65">
         <strong>Step-5 识图 · DeepSeek 文字复核</strong>
         <span>开始分析后，图片与现场条件将发给 Step-5，DeepSeek 仅接收文字结果。请勿上传涉密或个人信息。每次提交计 1 次，取消或分析失败也会计入。验证访问码和复用报告不计次。</span>
       </div>
@@ -467,8 +506,8 @@
 </main>
 <footer class="site-footer">
   <span class="footer-brand"><i></i>同济大学 · 工科导论 / C 组阶段性交付</span>
-  <span>组内共用每日 20 次额度 · 请勿上传涉密或个人信息</span>
+  <span>组内每日共用 20 次 · 个人 API 独立计费 · 请勿上传敏感信息</span>
 </footer>
-<script src="./app.js?v=group1"></script>
+<script src="./app.js?v=dual1"></script>
 </body>
 </html>
