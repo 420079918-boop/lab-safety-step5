@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.13-devices1" />
+<meta name="version" content="2026.12.13-individual1" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
@@ -520,13 +520,13 @@
       </div>
       <section id="adminPanel" hidden>
         <div class="accountActions"><strong>用户权限与每日额度</strong><button class="btn btn-secondary" id="reloadUsers">刷新名单</button></div>
-        <p>个人和全组每日上限均可设为 0～1000 次。设为 0 暂停调用。保存后立即生效，保留已用次数。</p>
+        <p>每个账号独立计次，每日上限可设为 0～1000 次。设为 0 暂停调用。保存后立即生效，保留已用次数。</p>
         <div class="limitControls">
-          <label for="groupCap">全组每日上限</label>
-          <input type="number" id="groupCap" min="0" max="1000" step="1">
-          <button type="button" class="btn btn-primary" id="saveGroup">保存全组额度</button>
+          <label for="adminCap">管理员本人每日上限</label>
+          <input type="number" id="adminCap" min="0" max="1000" step="1">
+          <button type="button" class="btn btn-primary" id="saveAdmin">保存我的额度</button>
         </div>
-        <p>全组额度由所有账号共享，包含管理员。调高上限可能增加 API 费用。</p>
+        <p>下方每位用户单独设置。各账号用量互不影响，费用仍由组内 API 账户承担。</p>
         <div id="users"></div>
       </section>
       <div id="personalPanel" class="custom-api-panel" hidden>
@@ -576,7 +576,7 @@
         <div class="custom-api-note" style="margin-top:10px;font-size:14px;line-height:1.65">
           <strong id="planTitle"></strong>
           <span id="planInfo" aria-live="polite"></span>
-          <span style="display:block;margin-top:6px">每次提交扣 1 次组内额度，多模型会分别产生 API 费用。取消或分析失败也会计次。请勿上传涉密或个人信息。</span>
+          <span style="display:block;margin-top:6px">每次提交扣当前账号 1 次额度，多模型会分别产生 API 费用。取消或分析失败也会计次。请勿上传涉密或个人信息。</span>
         </div>
       </div>
 
@@ -656,7 +656,7 @@
 </main>
 <footer class="site-footer">
   <span class="footer-brand"><i></i>同济大学 · 工科导论 / C 组阶段性交付</span>
-  <span>组内每日限额由管理员设置 · 个人 API 独立计费 · 请勿上传敏感信息</span>
+  <span>每人每日限额由管理员设置 · 个人 API 独立计费 · 请勿上传敏感信息</span>
 </footer>
 <dialog id="regionDialog" class="detail-dialog" aria-labelledby="regionTitle" aria-describedby="regionInstructions">
   <h2 id="regionTitle">框选重点区域</h2>
@@ -672,6 +672,6 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./app.js?v=devices1"></script>
+<script src="./app.js?v=individual1"></script>
 </body>
 </html>

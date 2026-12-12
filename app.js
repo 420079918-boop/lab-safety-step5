@@ -139,8 +139,7 @@
     catch{throw Error('个人模型未返回完整的六类风险报告，请确认模型支持图片和 JSON 输出。');}
   }
   function quota(result){
-    const personal=Number.isInteger(result.personalRemaining)?'个人剩余 '+result.personalRemaining+' / '+result.personalLimit+' 次，':'';
-    $('quota').textContent='今日'+personal+'组内剩余 '+result.remaining+' / '+result.groupLimit+' 次，北京时间零点重置。';
+    $('quota').textContent='今日个人剩余 '+result.personalRemaining+' / '+result.personalLimit+' 次，已用 '+result.personalUsed+' 次。北京时间零点重置。';
   }
   async function groupRequest(path,data,signal){
     let response;
@@ -229,8 +228,8 @@
     catch(e){$('accountMsg').textContent=e.name==='TimeoutError'?'请求超时，请重试。':e.message;}
     finally{verifying=false;updateRunState();}
   }
-  function renderUsers({users,groupLimit}){
-    $('groupCap').value=groupLimit;
+  function renderUsers({users,adminLimit}){
+    $('adminCap').value=adminLimit;
     const offset=$('users').scrollTop;
     $('users').replaceChildren();
     if(!users.length)$('users').textContent='暂时没有新注册的用户。';
@@ -252,7 +251,7 @@
         renderUsers(await request('limit',{target:u.name,limit}));
         $('accountMsg').textContent=u.name+' 每日上限已设为 '+limit+' 次。';
       });
-      controls.append('今日已用 '+u.used+' 次 · 每日上限',input,save);
+      controls.append('今日已用 '+u.used+' 次 · 剩余 '+Math.max(0,u.daily_limit-u.used)+' 次 · 每日上限',input,save);
       row.append(label,btn,controls);$('users').append(row);
     }
     $('users').scrollTop=offset;
@@ -267,12 +266,12 @@
     if(isAdmin)renderUsers(await request('members'));
     if(verified){const data=await request('check');catalog(data.enabled);}
   }
-  $('saveGroup').onclick=()=>act(async()=>{
-    const limit=$('groupCap').valueAsNumber;
+  $('saveAdmin').onclick=()=>act(async()=>{
+    const limit=$('adminCap').valueAsNumber;
     if(!Number.isInteger(limit)||limit<0||limit>1000)throw Error('请输入 0 至 1000 的整数。');
-    renderUsers(await request('groupLimit',{limit}));
+    renderUsers(await request('limit',{target:'admin',limit}));
     await request('check');
-    $('accountMsg').textContent='全组每日上限已设为 '+limit+' 次。';
+    $('accountMsg').textContent='管理员本人的每日上限已设为 '+limit+' 次。';
   });
   async function finishLogin(result){
     if(!result.token)throw Error('登录失败，请稍后重试。');
