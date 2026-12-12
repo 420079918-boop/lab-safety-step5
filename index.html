@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.13-catalog1" />
+<meta name="version" content="2026.12.13-devices1" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
@@ -374,6 +374,14 @@
   #adminPanel .limitControls input{width:74px;padding:6px 7px;background:white;border:1px solid #aac3e5;border-radius:8px}
   #users .memberRow{margin:0;padding:14px 0;font-size:14px}
   #users .memberRow span{overflow-wrap:anywhere}
+  .entryForm .rememberChoice{display:flex;align-items:center;gap:9px;cursor:pointer}
+  .rememberChoice input[type=checkbox]{width:17px;height:17px;accent-color:var(--blue);padding:0;margin:0;flex-shrink:0}
+  .deviceTip{display:block;color:var(--muted);font-size:13px}
+  #savedLogin:not([hidden]){display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+  #quickLogin{flex:1;overflow-wrap:anywhere}
+  #forgetDevice{border:0;background:none;color:#1d4ed8;cursor:pointer;font-size:14px}
+  #adminPanel .limitControls input{width:90px}
+  #adminPanel>.limitControls{margin:14px 0 8px}
 </style>
 </head>
 <body class="entry">
@@ -417,6 +425,10 @@
         <button id="loginTab" type="button" aria-pressed="true">登录</button>
         <button id="register" type="button" aria-pressed="false">注册账号</button>
       </div>
+      <div id="savedLogin" hidden>
+        <button type="button" id="quickLogin" class="btn btn-secondary"></button>
+        <button type="button" id="forgetDevice">忘记本机</button>
+      </div>
       <form id="signIn">
         <label for="username">用户名</label>
         <input id="username" placeholder="3–32 位英文字母、数字或下划线" maxlength="32" autocomplete="username" autocapitalize="none" required>
@@ -424,6 +436,8 @@
         <input id="password" type="password" placeholder="至少 12 位" maxlength="128" autocomplete="current-password" required>
         <div id="repeatField" hidden><label for="repeatPass">确认密码</label>
           <input id="repeatPass" type="password" placeholder="再次输入密码" autocomplete="new-password" maxlength="128"></div>
+        <label class="rememberChoice"><input type="checkbox" id="remember"> 在本机记住密码 30 天</label>
+        <small class="deviceTip">下次可在此浏览器一键登录。公用设备请勿勾选。</small>
         <div id="entryStatus"></div>
         <button class="btn btn-primary" type="submit" id="enterBtn">登录并进入工作台</button>
       </form>
@@ -497,7 +511,7 @@
             </details>
           </div>
           <div id="accountMsg" role="status"></div>
-          <p id="quota" role="status" style="margin-top:8px;font-size:14px;color:#475569">每日共用 20 次，北京时间零点重置。</p>
+          <p id="quota" role="status" style="margin-top:8px;font-size:14px;color:#475569">登录后查看每日额度，北京时间零点重置。</p>
         </div>
         <div class="field" id="personalModel" hidden>
           <label for="modelId">视觉模型 ID</label>
@@ -506,7 +520,13 @@
       </div>
       <section id="adminPanel" hidden>
         <div class="accountActions"><strong>用户权限与每日额度</strong><button class="btn btn-secondary" id="reloadUsers">刷新名单</button></div>
-        <p>每人每天可设 0 至 20 次，设为 0 暂停调用。保存后立即生效，不清空已用次数。全组每天共用 20 次。</p>
+        <p>个人和全组每日上限均可设为 0～1000 次。设为 0 暂停调用。保存后立即生效，保留已用次数。</p>
+        <div class="limitControls">
+          <label for="groupCap">全组每日上限</label>
+          <input type="number" id="groupCap" min="0" max="1000" step="1">
+          <button type="button" class="btn btn-primary" id="saveGroup">保存全组额度</button>
+        </div>
+        <p>全组额度由所有账号共享，包含管理员。调高上限可能增加 API 费用。</p>
         <div id="users"></div>
       </section>
       <div id="personalPanel" class="custom-api-panel" hidden>
@@ -636,7 +656,7 @@
 </main>
 <footer class="site-footer">
   <span class="footer-brand"><i></i>同济大学 · 工科导论 / C 组阶段性交付</span>
-  <span>组内每日共用 20 次 · 个人 API 独立计费 · 请勿上传敏感信息</span>
+  <span>组内每日限额由管理员设置 · 个人 API 独立计费 · 请勿上传敏感信息</span>
 </footer>
 <dialog id="regionDialog" class="detail-dialog" aria-labelledby="regionTitle" aria-describedby="regionInstructions">
   <h2 id="regionTitle">框选重点区域</h2>
@@ -652,6 +672,6 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./app.js?v=catalog1"></script>
+<script src="./app.js?v=devices1"></script>
 </body>
 </html>

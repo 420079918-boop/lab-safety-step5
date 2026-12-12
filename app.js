@@ -140,7 +140,7 @@
   }
   function quota(result){
     const personal=Number.isInteger(result.personalRemaining)?'个人剩余 '+result.personalRemaining+' / '+result.personalLimit+' 次，':'';
-    $('quota').textContent='今日'+personal+'组内剩余 '+result.remaining+' / 20 次，北京时间零点重置。';
+    $('quota').textContent='今日'+personal+'组内剩余 '+result.remaining+' / '+result.groupLimit+' 次，北京时间零点重置。';
   }
   async function groupRequest(path,data,signal){
     let response;
@@ -149,7 +149,10 @@
     catch(e){if(signal.aborted)throw e;throw Error('无法连接组内服务，请检查网络后重试。');}
     const result=await response.json().catch(()=>({}));
     if(Number.isInteger(result.remaining))quota(result);
-    if(response.status===401)signOut();
+    if(response.status===401){
+      if(['challenge','resume','forget'].includes(path)){await clearSaved();throw Error('本机快捷登录已失效，请输入密码重新登录。');}
+      signOut();
+    }
     if(response.status===403&&['check','analyze'].includes(path)){
       verified=false;reports.clear();$('identity').textContent='组内模型未授权';$('quota').textContent='';updateRunState();
     }
@@ -158,9 +161,42 @@
   }
   let token='',isAdmin=false;
   const request=(route,data={})=>groupRequest(route,data,AbortSignal.timeout(20000));
+  // Store a non-exportable signing key in this browser only. Passwords and
+  // active login tokens never go into persistent application storage.
+  let savedDevice=null;
+  const encode64=buffer=>btoa(String.fromCharCode(...new Uint8Array(buffer)));
+  function deviceStore(action,record){
+    return new Promise((resolve,reject)=>{
+      const open=indexedDB.open('lab-safety-step5-login',1);
+      open.onupgradeneeded=()=>open.result.createObjectStore('device');
+      open.onerror=()=>reject(open.error);
+      open.onsuccess=()=>{
+        const db=open.result,tx=db.transaction('device',action==='get'?'readonly':'readwrite');
+        const store=tx.objectStore('device');
+        const op=action==='set'?store.put(record,'current'):action==='clear'?store.delete('current'):store.get('current');
+        tx.oncomplete=()=>{db.close();resolve(op.result)};
+        tx.onabort=()=>{db.close();reject(tx.error)};
+      };
+    });
+  }
+  function showSaved(){
+    $('savedLogin').hidden=registering||!savedDevice;
+    $('quickLogin').textContent=savedDevice?savedDevice.name+' · 一键登录':'';
+  }
+  async function clearSaved(){
+    savedDevice=null;showSaved();
+    await deviceStore('clear').catch(()=>{});
+  }
+  async function deviceRequest(route){
+    const {id,key}=savedDevice;
+    const {nonce}=await request('challenge',{id});
+    const bytes=new TextEncoder().encode('lab-safety/'+route+'/'+id+'/'+nonce);
+    const signature=encode64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,bytes));
+    return request(route,{id,signature});
+  }
   let registering=false;
   function selectEntry(create){
-    registering=create;
+    registering=create;showSaved();
     $('loginTab').setAttribute('aria-pressed',String(!create));
     $('register').setAttribute('aria-pressed',String(create));
     $('entryHeading').textContent=create?'创建组内账号':'登录工作台';
@@ -183,7 +219,7 @@
     endpoint.value=modelId.value=apiKey.value='';jsonMode.checked=true;testMessage();
     $('users').replaceChildren();$('adminPanel').hidden=$('profile').hidden=true;$('signIn').hidden=false;
     plan.value='step-5,deepseek-v4-pro';preset();catalog();$('signIn').reset();$('changePassword').reset();$('changeBox').open=false;
-    $('quota').textContent='每日共用 20 次，北京时间零点重置。';$('accountMsg').textContent='';
+    showSaved();$('quota').textContent='登录后查看每日额度，北京时间零点重置。';$('accountMsg').textContent='';
     $('clear').click();setStatus('请登录组内账号。');selectEntry(false);showPage(false);
   }
   async function act(fn){
@@ -193,7 +229,8 @@
     catch(e){$('accountMsg').textContent=e.name==='TimeoutError'?'请求超时，请重试。':e.message;}
     finally{verifying=false;updateRunState();}
   }
-  function renderUsers({users}){
+  function renderUsers({users,groupLimit}){
+    $('groupCap').value=groupLimit;
     const offset=$('users').scrollTop;
     $('users').replaceChildren();
     if(!users.length)$('users').textContent='暂时没有新注册的用户。';
@@ -206,12 +243,12 @@
         $('accountMsg').textContent=u.name+(u.allowed?' 已撤销授权。':' 已获组内模型权限。');
       });
       const controls=document.createElement('div'),input=document.createElement('input'),save=document.createElement('button');
-      controls.className='limitControls';input.type='number';input.min='0';input.max='20';input.step='1';
+      controls.className='limitControls';input.type='number';input.min='0';input.max='1000';input.step='1';
       input.setAttribute('aria-label',u.name+' 每日上限');input.value=u.daily_limit;
       save.className='btn btn-secondary';save.textContent='保存额度';
       save.onclick=()=>act(async()=>{
         const limit=input.valueAsNumber;
-        if(!Number.isInteger(limit)||limit<0||limit>20)throw Error('请输入 0 至 20 的整数。');
+        if(!Number.isInteger(limit)||limit<0||limit>1000)throw Error('请输入 0 至 1000 的整数。');
         renderUsers(await request('limit',{target:u.name,limit}));
         $('accountMsg').textContent=u.name+' 每日上限已设为 '+limit+' 次。';
       });
@@ -230,14 +267,53 @@
     if(isAdmin)renderUsers(await request('members'));
     if(verified){const data=await request('check');catalog(data.enabled);}
   }
+  $('saveGroup').onclick=()=>act(async()=>{
+    const limit=$('groupCap').valueAsNumber;
+    if(!Number.isInteger(limit)||limit<0||limit>1000)throw Error('请输入 0 至 1000 的整数。');
+    renderUsers(await request('groupLimit',{limit}));
+    await request('check');
+    $('accountMsg').textContent='全组每日上限已设为 '+limit+' 次。';
+  });
+  async function finishLogin(result){
+    if(!result.token)throw Error('登录失败，请稍后重试。');
+    token=result.token;$('signIn').reset();showPage(true);
+    $('profile').hidden=false;$('signIn').hidden=true;await refresh();
+  }
+  $('quickLogin').onclick=()=>act(async()=>{
+    if(!savedDevice||Date.now()>=savedDevice.expires){await clearSaved();throw Error('本机登录已到期，请输入密码。')}
+    await finishLogin(await deviceRequest('resume'));
+  });
+  $('forgetDevice').onclick=()=>act(async()=>{
+    try{await deviceRequest('forget')}finally{await clearSaved()}
+    $('accountMsg').textContent='已清除本机快捷登录。';
+  });
   const enter=route=>act(async()=>{
     const name=$('username').value.trim(),password=$('password').value;
     if(!/^[a-zA-Z0-9_]{3,32}$/.test(name)||password.trim().length<12)throw Error('请核对用户名格式，密码至少 12 位。');
     if(route==='register'&&password!==$('repeatPass').value)throw Error('两次输入的密码不一致。');
-    const result=await request(route,{name,password});
-    if(!result.token)throw Error('登录失败，请稍后重试。');
-    token=result.token;$('signIn').reset();showPage(true);
-    $('profile').hidden=false;$('signIn').hidden=true;await refresh();
+    const remember=$('remember').checked;
+    let pair,publicKey;
+    if(remember){
+      try{
+        pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
+        publicKey=encode64(await crypto.subtle.exportKey('raw',pair.publicKey));
+      }catch{throw Error('此浏览器无法使用快捷登录。请取消勾选后继续。')}
+    }
+    const result=await request(route,{name,password,publicKey});
+    if(savedDevice&&(remember||savedDevice.name===name.toLowerCase())){
+      try{await deviceRequest('forget')}catch{}
+      await clearSaved();
+    }
+    let warning='';
+    if(remember){
+      try{
+        if(!result.device)throw Error();
+        const record={...result.device,key:pair.privateKey};
+        await deviceStore('set',record);savedDevice=record;
+      }catch{warning='登录成功，但本机未能保存快捷登录。'}
+    }
+    await finishLogin(result);
+    if(warning)$('accountMsg').textContent=warning;
   });
   $('signIn').onsubmit=e=>{e.preventDefault();enter(registering?'register':'login')};
   $('register').onclick=()=>selectEntry(true);
@@ -249,6 +325,7 @@
   $('reloadUsers').onclick=()=>act(async()=>renderUsers(await request('members')));
   $('changePassword').onsubmit=e=>{e.preventDefault();act(async()=>{
     await request('password',{password:$('currentPass').value,next:$('nextPass').value});
+    if(savedDevice&&$('identity').textContent.startsWith(savedDevice.name+' ·'))await clearSaved();
     signOut();$('accountMsg').textContent='密码已修改，请重新登录。';
   })};
 
@@ -733,4 +810,9 @@
   });
 
   updateDepthNotice();updateRunState();
+  deviceStore('get').then(record=>{
+    if(!record||token||savedDevice)return;
+    if(record.expires<=Date.now())return clearSaved();
+    savedDevice=record;showSaved();
+  }).catch(()=>{});
 })();
