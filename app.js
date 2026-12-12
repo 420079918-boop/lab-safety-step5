@@ -40,7 +40,10 @@
     reports.clear();resetReport();showError('');testMessage();updateRunState();
     setStatus(personal?'填写个人接口、模型 ID 和密钥后即可分析。':verified?'联合分析已授权。':'请登录并确认联合分析权限。');
   }
-  modes[0].onclick=()=>switchMode(false);
+  modes[0].onclick=()=>{
+    if(!token&&personal){$('forgetApi').click();switchMode(false);signOut();return;}
+    switchMode(false);
+  };
   modes[1].onclick=()=>switchMode(true);
   function configChanged(){
     reports.clear();resetReport();showError('');testMessage();updateRunState();
@@ -113,12 +116,33 @@
   }
   let token='',isAdmin=false;
   const request=(route,data={})=>groupRequest(route,data,AbortSignal.timeout(20000));
+  let registering=false;
+  function selectEntry(create){
+    registering=create;
+    $('loginTab').setAttribute('aria-pressed',String(!create));
+    $('register').setAttribute('aria-pressed',String(create));
+    $('entryHeading').textContent=create?'创建组内账号':'登录工作台';
+    $('enterBtn').textContent=create?'注册并进入工作台':'登录并进入工作台';
+    $('repeatField').hidden=!create;$('repeatPass').required=create;
+    $('password').autocomplete=create?'new-password':'current-password';
+    $('password').value=$('repeatPass').value=$('accountMsg').textContent='';
+  }
+  function showPage(work){
+    $('entryPage').hidden=work;$('workspace').hidden=!work;
+    document.body.classList.toggle('entry',!work);
+    document.title=work?'实验室安全分析工作台':'登录与注册 · 实验室安全分析工作台';
+    if(work)$('groupPanel').insertBefore($('accountMsg'),$('quota'));
+    else $('entryStatus').append($('accountMsg'));
+    history.replaceState(null,'',work?'#workspace':'#login');
+    window.scrollTo({top:0,behavior:'instant'});
+  }
   function signOut(){
     token='';verified=false;isAdmin=false;reports.clear();
+    endpoint.value=modelId.value=apiKey.value='';jsonMode.checked=true;testMessage();
     $('users').replaceChildren();$('adminPanel').hidden=$('profile').hidden=true;$('signIn').hidden=false;
     $('signIn').reset();$('changePassword').reset();$('changeBox').open=false;
     $('quota').textContent='每日共用 20 次，北京时间零点重置。';$('accountMsg').textContent='';
-    $('clear').click();setStatus('请登录组内账号。');
+    $('clear').click();setStatus('请登录组内账号。');selectEntry(false);showPage(false);
   }
   async function act(fn){
     if(controller||personal||verifying)return;
@@ -154,11 +178,17 @@
   const enter=route=>act(async()=>{
     const name=$('username').value.trim(),password=$('password').value;
     if(!/^[a-zA-Z0-9_]{3,32}$/.test(name)||password.trim().length<12)throw Error('请核对用户名格式，密码至少 12 位。');
-    token=(await request(route,{name,password})).token;$('password').value='';
+    if(route==='register'&&password!==$('repeatPass').value)throw Error('两次输入的密码不一致。');
+    const result=await request(route,{name,password});
+    if(!result.token)throw Error('登录失败，请稍后重试。');
+    token=result.token;$('signIn').reset();showPage(true);
     $('profile').hidden=false;$('signIn').hidden=true;await refresh();
   });
-  $('signIn').onsubmit=e=>{e.preventDefault();enter('login')};
-  $('register').onclick=()=>enter('register');
+  $('signIn').onsubmit=e=>{e.preventDefault();enter(registering?'register':'login')};
+  $('register').onclick=()=>selectEntry(true);
+  $('loginTab').onclick=()=>selectEntry(false);
+  $('guest').onclick=()=>{$('signIn').reset();selectEntry(false);switchMode(true);showPage(true)};
+  showPage(false);
   $('logout').onclick=()=>act(async()=>{try{await request('logout')}finally{signOut()}});
   $('refreshUser').onclick=()=>act(refresh);
   $('reloadUsers').onclick=()=>act(async()=>renderUsers(await request('members')));
@@ -207,6 +237,7 @@
     for(const el of controls) el.disabled=!!controller;
     const busy=!!controller||verifying||testing;
     for(const el of modes)el.disabled=busy;
+    for(const el of document.querySelectorAll('#entryPage input,#entryPage button'))el.disabled=busy;
     for(const el of [...personalFields,$('testApi'),$('forgetApi')])el.disabled=busy||!personal;
     for(const el of document.querySelectorAll('#groupPanel button,#groupPanel input,#adminPanel button'))el.disabled=busy||personal;
     dropZone.classList.toggle('is-busy',!!controller);dropZone.setAttribute('aria-disabled',controller?'true':'false');
@@ -449,7 +480,7 @@
   });
 
   document.addEventListener('paste',function(event){
-    if(controller||dialog.open)return;
+    if($('workspace').hidden||controller||dialog.open)return;
     const items=Array.from(event.clipboardData&&event.clipboardData.items||[]);const files=[];
     items.forEach(function(item){if(item.kind==='file'&&/^image\/(jpeg|png|webp)$/.test(item.type)){const f=item.getAsFile();if(f)files.push(f);}});
     if(!files.length)return;

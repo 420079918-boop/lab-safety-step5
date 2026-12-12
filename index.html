@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.13-accounts1" />
+<meta name="version" content="2026.12.13-workspace2" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5 与 DeepSeek 联合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
@@ -348,9 +348,27 @@
   #groupPanel small,#adminPanel p,#accountMsg,#groupPanel summary{font-size:14px;line-height:1.6;color:#475569}
   #groupPanel summary{cursor:pointer}
   #accountMsg{color:#92400e}
+  #workspace[hidden],#entryPage[hidden],.entry .top-nav,.entry .site-footer{display:none}
+  #entryPage{min-height:calc(100svh - 80px);display:grid;place-items:center}
+  .entryCard{width:min(940px,100%);display:grid;grid-template-columns:1fr 1fr;background:white;box-shadow:var(--shadow-lg);border-radius:26px;overflow:hidden}
+  .entryArt{background:radial-gradient(circle at 95% 85%,#077d99,transparent 47%),linear-gradient(145deg,#102551,#1549aa);color:white;display:flex;flex-direction:column;justify-content:space-between;padding:44px;position:relative;isolation:isolate}
+  .entryArt:before{content:"";position:absolute;inset:0;background-image:linear-gradient(#ffffff0a 1px,transparent 1px),linear-gradient(90deg,#ffffff0a 1px,transparent 1px);background-size:26px 26px;z-index:-1}
+  .entryArt h1{font-size:33px;margin:18px 0 0;line-height:1.35}
+  .entryArt p{color:#deedff;margin:12px 0}
+  .entryCode{font:600 12px monospace;letter-spacing:2px;color:#a5f3fc}
+  .entryArt svg{width:100%;margin:10px 0 22px}
+  .entryForm{padding:42px 46px;min-width:0;align-self:center}
+  .entryForm h2{font-size:26px;margin:0 0 18px}
+  .entryForm label{display:block;margin:14px 0 5px;color:#334155;font-size:14px;font-weight:650}
+  .entryForm input{box-sizing:border-box;width:100%;padding:11px 12px;font-size:15px;background:white;border:1px solid #cbd5e1;border-radius:10px}
+  .entryForm input:focus{border-color:#2563eb;box-shadow:0 0 0 3px #dbeafe}
+  .entryForm p{font-size:14px;color:var(--muted);margin:16px 0 10px}
+  #enterBtn{width:100%;margin-top:16px;font-size:16px}
+  #guest{background:none;padding:4px 0;font-weight:650;color:var(--blue);cursor:pointer;border:none;font-size:14px}
+  @media(max-width:760px){.entryCard{grid-template-columns:1fr;max-width:470px}.entryArt{padding:22px 26px}.entryArt h1{font-size:23px;margin:6px 0 0}.entryArt svg,.entryArt p,.entryArt div:last-child{display:none}.entryForm{padding:25px}.entryForm h2{font-size:22px}.entryForm input{font-size:16px}}
 </style>
 </head>
-<body>
+<body class="entry">
 <header class="site-header">
   <div class="header-inner">
     <a class="brand" href="#" aria-label="实验室安全分析工作台首页">
@@ -369,7 +387,44 @@
     <span class="status-pill"><i></i>六类风险 · 辅助巡查</span>
   </div>
 </header>
-<main>
+<main id="entryPage">
+  <section class="entryCard" aria-label="工作台账号">
+    <div class="entryArt">
+      <div class="entryCode">LAB SAFETY　 /　 01</div>
+      <h1>实验室安全巡查</h1>
+      <p>上传现场照片，逐项核对六类风险，<br>生成一份联合分析报告。</p>
+      <svg viewBox="0 0 350 215" fill="none" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+        <g stroke="#8eeaff" opacity=".4"><circle cx="169" cy="107" r="96" stroke-dasharray="3 6"/><circle cx="169" cy="107" r="78"/><path d="M34 108H294M169 0V211" stroke-dasharray="3 7"/></g>
+        <path d="M71 58V38H93M244 38H267V58M71 156V176H93M244 176H267V156" stroke="#91eaff" stroke-width="3"/>
+        <path d="M147 48H191M154 48V85L116 149Q111 162 127 162H211Q227 162 222 149L184 85V48" fill="#fff" fill-opacity=".07" stroke="white" stroke-width="4"/>
+        <path d="M145 115Q160 107 177 115T196 115L217 152Q218 156 211 156H127Q122 156 123 152Z" fill="#40dfed" opacity=".84"/>
+        <g fill="white"><circle cx="176" cy="98" r="4"/><circle cx="161" cy="125" r="5"/><circle cx="180" cy="140" r="3"/></g>
+        <circle cx="224" cy="146" r="23" fill="#0956bc" stroke="#afffff" stroke-width="3"/><path d="M214 146L221 153L234 139" stroke="#fff" stroke-width="4"/>
+      </svg>
+      <div class="entryCode">STEP-5　 +　 DEEPSEEK</div>
+    </div>
+    <div class="entryForm">
+      <h2 id="entryHeading">登录工作台</h2>
+      <div class="mode-switch" aria-label="账号操作">
+        <button id="loginTab" type="button" aria-pressed="true">登录</button>
+        <button id="register" type="button" aria-pressed="false">注册账号</button>
+      </div>
+      <form id="signIn">
+        <label for="username">用户名</label>
+        <input id="username" placeholder="3–32 位英文字母、数字或下划线" maxlength="32" autocomplete="username" autocapitalize="none" required>
+        <label for="password">密码</label>
+        <input id="password" type="password" placeholder="至少 12 位" maxlength="128" autocomplete="current-password" required>
+        <div id="repeatField" hidden><label for="repeatPass">确认密码</label>
+          <input id="repeatPass" type="password" placeholder="再次输入密码" autocomplete="new-password" maxlength="128"></div>
+        <div id="entryStatus"></div>
+        <button class="btn btn-primary" type="submit" id="enterBtn">登录并进入工作台</button>
+      </form>
+      <p>注册后即可进入工作台。使用组内联合分析需管理员授权。</p>
+      <button type="button" id="guest">使用个人 API 进入 →</button>
+    </div>
+  </section>
+</main>
+<main id="workspace" hidden>
   <section class="hero" id="analysis">
     <div class="hero-copy">
       <p class="hero-kicker">实验室安全 · 证据驱动分析</p>
@@ -422,13 +477,6 @@
           </div>
         </div>
         <div class="field" id="groupPanel">
-          <form id="signIn">
-            <label for="username">组内账号</label>
-            <input id="username" placeholder="3–32 位英文字母、数字或下划线" maxlength="32" autocomplete="username" autocapitalize="none" required>
-            <input id="password" type="password" placeholder="密码，至少 12 位" aria-label="密码" maxlength="128" autocomplete="current-password" required>
-            <div class="accountActions"><button class="btn btn-primary" type="submit">登录</button><button type="button" class="btn btn-secondary" id="register">注册账号</button></div>
-            <small>注册后由管理员授权。请勿复用其他网站密码。</small>
-          </form>
           <div hidden id="profile">
             <strong id="identity"></strong>
             <div class="accountActions"><button class="btn btn-secondary" id="refreshUser">刷新权限</button><button class="btn btn-secondary" id="logout">退出登录</button></div>
@@ -572,6 +620,6 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./app.js?v=accounts1"></script>
+<script src="./app.js?v=workspace2"></script>
 </body>
 </html>
