@@ -7,7 +7,7 @@
   let imageSeq=0, dragIndex=null, replaceIndex=null;
 
   const backend='https://lab-safety-group-420079918.butterybat5.chatgpt.site';
-  const groupModel='Step-5 + DeepSeek';
+  const groupModel='Step-5 + DeepSeek 联合分析';
   let verified=false,personal=false,testing=false,verifying=false;
   const endpoint=$('endpoint'),modelId=$('modelId'),apiKey=$('apiKey'),jsonMode=$('jsonMode');
   const personalFields=[endpoint,modelId,apiKey,jsonMode];
@@ -433,14 +433,15 @@
     lines.push('模型：'+lastRun.model+' · 深度：'+lastRun.depth+' · 用时：'+lastRun.duration+' 秒','');
     lines.push('识别范围：'+lastRun.coverage,'');
     lines.push('## 概览',lastResult.summary||'','');
-    if(lastResult.review)lines.push('## DeepSeek 文字复核',lastResult.review,'');
+    if(lastResult.joint)lines.push(jointLabel(lastResult),'');
     (lastResult.findings||[]).forEach(function(f){
       lines.push('## '+(f.category||'类别'));
       lines.push('- 状态：'+(f.status||''));
       lines.push('- 等级：'+(f.level==='无'&&['待人工核验','证据不足'].includes(f.status)?'尚未确定':f.level||''));
       lines.push('- 置信度：'+(f.confidence||''));
       lines.push('- 证据来源：'+(f.visibility||'')+((f.sources||[]).length?'（图 '+f.sources.map(function(s){return s.image;}).join('、')+'）':''));
-      lines.push('- 画面依据：'+(f.evidence||''));
+      lines.push('- 识别依据：'+(f.evidence||''));
+      if(f.assessment)lines.push('- '+(f.disagreement?'分歧说明':'风险研判')+'：'+f.assessment);
       lines.push('- 处置建议：'+(f.recommendation||''));
       if(f.condition_note)lines.push('- 条件核验：'+f.condition_note);
       lines.push('');
@@ -466,6 +467,10 @@
     if(target)target.classList.add('flash');
     setTimeout(function(){card.classList.remove('active');if(target)target.classList.remove('flash');},2200);
   }
+  function jointLabel(data){
+    const n=data.joint.conflicts;
+    return 'Step-5 + DeepSeek 已联合分析六类风险'+(n?'，其中 '+n+' 项判断有分歧，请优先核实。':'。');
+  }
   function render(data){
     resultEl.innerHTML='';resultEl.classList.remove('placeholder','is-loading');
     const coverage=document.createElement('p');coverage.className='panel-sub';coverage.style.marginBottom='10px';
@@ -473,9 +478,10 @@
     const summary=document.createElement('div');summary.className='summary';
     summary.textContent=data.summary||'模型未返回概览。';resultEl.appendChild(summary);
 
-    if(data.review){const note=document.createElement('div');note.className='custom-api-note';note.style.marginBottom='16px';note.style.fontSize='14px';
-      const label=document.createElement('strong');label.textContent=data.reviewed?'DeepSeek 文字复核':'复核状态';
-      note.append(label,document.createTextNode(data.review));resultEl.appendChild(note);}
+    if(data.joint){
+      const note=document.createElement('div');note.className='custom-api-note';note.style.marginBottom='16px';note.style.fontSize='14px';
+      note.textContent=jointLabel(data);resultEl.appendChild(note);
+    }
     const gallery=document.createElement('div');gallery.className='evidence-gallery';gallery.id='evidenceGallery';
     images.forEach(function(item,idx){
       const card=document.createElement('div');card.className='evidence-card';
@@ -509,7 +515,7 @@
       if(imageIds.length){const btn=document.createElement('button');btn.className='locate-btn';btn.textContent='查看参考位置';btn.addEventListener('click',function(){locateFinding(f);});meta.appendChild(btn);}
       box.appendChild(meta);
 
-      [['画面依据',f.evidence],['处置建议',f.recommendation]].forEach(function(pair){
+      [['识别依据',f.evidence],[f.disagreement?'分歧说明':'风险研判',f.assessment],['处置建议',f.recommendation]].forEach(function(pair){
         if(!pair[1])return;const p=document.createElement('p');const b=document.createElement('b');b.textContent=pair[0]+'：';p.appendChild(b);p.appendChild(document.createTextNode(pair[1]));box.appendChild(p);
       });
       if(f.condition_note){const p=document.createElement('div');p.className='condition-line';const b=document.createElement('b');b.textContent='条件核验：';p.appendChild(b);p.appendChild(document.createTextNode(f.condition_note));box.appendChild(p);}
@@ -534,7 +540,7 @@
     const seconds=()=>((performance.now()-started)/1000).toFixed(1);
     const update=()=>{if(id===generation)setStatus(phase+' · '+Math.floor((performance.now()-started)/1000)+' 秒');};
     const timer=setInterval(update,1000);
-    const timeout=setTimeout(()=>{if(id===generation){timedOut=true;controller.abort();}},depth==='deep'?240000:150000);
+    const timeout=setTimeout(()=>{if(id===generation){timedOut=true;controller.abort();}},depth==='deep'?240000:cfg?150000:190000);
     invalidateResult();showError('');runBtn.textContent='停止分析';renderThumbs();update();
     resultEl.classList.remove('placeholder');resultEl.classList.add('is-loading');
     resultEl.textContent='正在准备 '+images.length+' 张现场图片'+(views.length>images.length?'及局部放大视图':'')+'…';
@@ -561,15 +567,18 @@
         if(urls.reduce((n,url)=>n+url.length,0)>12*1024*1024-4096)
           throw Error('整图与放大区域合计过大。请降低分析深度或减少图片后重试，本次未提交。');
         signal.throwIfAborted();
-        phase='正在识图并复核六类风险';update();resultEl.textContent=phase+'…';
+        phase='Step-5 与 DeepSeek 正在联合分析六类风险';update();resultEl.textContent=phase+'…';
         data=await groupRequest('analyze',{urls,sizes:images.map(item=>[item.width,item.height]),regions:requested,depth,scope,conditions},signal);
       }
       signal.throwIfAborted();
       if(data.report?.findings?.length!==6)throw Error('未收到完整的六类分析结果。');
-      lastRun={model:cfg||data.report.reviewed?model:'Step-5（文字复核未完成）',depth:depthSel.selectedOptions[0].textContent,time:new Date().toLocaleString('zh-CN'),duration:seconds()};
+      if(!cfg&&(data.report.joint?.version!==1||!data.report.findings.every(f=>f.assessment&&f.recommendation))){
+        throw Error('未收到完整的双模型联合报告，请刷新页面后再试。');
+      }
+      lastRun={model,depth:depthSel.selectedOptions[0].textContent,time:new Date().toLocaleString('zh-CN'),duration:seconds()};
       lastRun.coverage=images.length+' 张整图'+views.filter(v=>v.region).map(v=>' · 图 '+v.image+(v.manual?' 框选区域':' '+v.label)).join('');
       presentReport(data.report,lastRun);
-      if(key&&(cfg||data.report.reviewed)){
+      if(key){
         reports.set(key,{data:data.report,run:lastRun,at:Date.now()});
         if(reports.size>8)reports.delete(reports.keys().next().value);
       }

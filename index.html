@@ -2,10 +2,10 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.11-r4" />
+<meta name="version" content="2026.12.13-joint1" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
-<meta name="description" content="实验室安全分析工作台支持组内双模型复核和个人 API，提供多图巡查、六类风险判断与报告导出。" />
+<meta name="description" content="实验室安全分析工作台支持 Step-5 与 DeepSeek 联合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
 <title>实验室安全分析工作台 · 组内与个人 API</title>
 <meta name="referrer" content="no-referrer" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
@@ -399,7 +399,7 @@
       </div>
 
       <div class="mode-switch" role="group" aria-label="选择分析方式">
-        <button type="button" id="groupMode" aria-pressed="true" aria-controls="groupPanel groupNote">组内服务</button>
+        <button type="button" id="groupMode" aria-pressed="true" aria-controls="groupPanel groupNote">组内联合分析</button>
         <button type="button" id="personalMode" aria-pressed="false" aria-controls="personalPanel personalModel">使用自己的 API</button>
       </div>
       <div class="control-grid">
@@ -446,8 +446,9 @@
         <p class="panel-sub" style="margin-top:10px">地址以 /v1 结尾时自动补全 /chat/completions。服务商须允许本页跨域访问（CORS）。测试仅发送文字，可能产生少量费用。</p>
       </div>
       <div id="groupNote" class="custom-api-note" style="margin-top:12px;font-size:14px;line-height:1.65">
-        <strong>Step-5 识图 · DeepSeek 文字复核</strong>
-        <span>开始分析后，图片与现场条件将发给 Step-5，DeepSeek 仅接收文字结果。请勿上传涉密或个人信息。每次提交计 1 次，取消或分析失败也会计入。验证访问码和复用报告不计次。</span>
+        <strong>Step-5 + DeepSeek 联合分析</strong>
+        <span>Step-5 从图片中提取证据，DeepSeek 根据文字证据和现场条件逐项研判。两者共同生成一份六类风险报告，分歧会标出待核实之处。图片仅发给 Step-5。请勿上传涉密或个人信息。</span>
+        <span style="display:block;margin-top:6px">每次联合分析计 1 次，取消或分析失败也会计入。验证和复用报告不计次。</span>
       </div>
 
       <div class="field" style="margin-top:16px">
@@ -542,6 +543,6 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./app.js?v=detail1"></script>
+<script src="./app.js?v=joint1"></script>
 </body>
 </html>
