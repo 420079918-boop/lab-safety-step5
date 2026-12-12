@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.13-models1" />
+<meta name="version" content="2026.12.13-catalog1" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
@@ -366,6 +366,14 @@
   #enterBtn{width:100%;margin-top:16px;font-size:16px}
   #guest{background:none;padding:4px 0;font-weight:650;color:var(--blue);cursor:pointer;border:none;font-size:14px}
   @media(max-width:760px){.entryCard{grid-template-columns:1fr;max-width:470px}.entryArt{padding:22px 26px}.entryArt h1{font-size:23px;margin:6px 0 0}.entryArt svg,.entryArt p,.entryArt div:last-child{display:none}.entryForm{padding:25px}.entryForm h2{font-size:22px}.entryForm input{font-size:16px}}
+#pickModels{display:grid;gap:10px;margin:12px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+  #pickModels label{min-width:0;font-size:14px}
+  #pickModels select{display:block;max-width:100%;font-size:14px;margin-top:5px;text-overflow:ellipsis}
+  #planInfo,.custom-api-note,.summary{overflow-wrap:anywhere}
+  #adminPanel .limitControls{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:14px;width:100%}
+  #adminPanel .limitControls input{width:74px;padding:6px 7px;background:white;border:1px solid #aac3e5;border-radius:8px}
+  #users .memberRow{margin:0;padding:14px 0;font-size:14px}
+  #users .memberRow span{overflow-wrap:anywhere}
 </style>
 </head>
 <body class="entry">
@@ -497,8 +505,8 @@
         </div>
       </div>
       <section id="adminPanel" hidden>
-        <div class="accountActions"><strong>组内模型授权</strong><button class="btn btn-secondary" id="reloadUsers">刷新名单</button></div>
-        <p>确认组员的用户名和注册时间后再授权。撤销后将阻止新的组内分析。</p>
+        <div class="accountActions"><strong>用户权限与每日额度</strong><button class="btn btn-secondary" id="reloadUsers">刷新名单</button></div>
+        <p>每人每天可设 0 至 20 次，设为 0 暂停调用。保存后立即生效，不清空已用次数。全组每天共用 20 次。</p>
         <div id="users"></div>
       </section>
       <div id="personalPanel" class="custom-api-panel" hidden>
@@ -523,8 +531,9 @@
         <p class="panel-sub" style="margin-top:10px">地址以 /v1 结尾时自动补全 /chat/completions。服务商须允许本页跨域访问（CORS）。测试仅发送文字，可能产生少量费用。</p>
       </div>
       <div id="groupNote" class="field" style="margin-top:16px">
-        <label for="modelPlan">选择分析模型</label>
+        <label for="modelPlan">快捷组合</label>
         <select id="modelPlan">
+          <option value="custom" disabled>自定义组合</option>
           <optgroup label="单模型识图">
             <option value="step-5">Step-5</option>
             <option value="qwen3-vl-plus">千问 Qwen3-VL-Plus</option>
@@ -538,6 +547,12 @@
             <option value="step-5,qwen3-vl-plus,deepseek-v4-pro">Step-5 + 千问 + DeepSeek</option>
           </optgroup>
         </select>
+        <div id="pickModels">
+          <label>识图模型<select id="readerA"></select></label>
+          <label>第二识图模型<select id="readerB"></select></label>
+          <label>文字复核<select id="judge"></select></label>
+        </div>
+        <p class="panel-sub" id="catalogHint">登录并获得授权后可选择更多百炼模型。</p>
         <div class="custom-api-note" style="margin-top:10px;font-size:14px;line-height:1.65">
           <strong id="planTitle"></strong>
           <span id="planInfo" aria-live="polite"></span>
@@ -637,6 +652,6 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./app.js?v=models1"></script>
+<script src="./app.js?v=catalog1"></script>
 </body>
 </html>

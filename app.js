@@ -8,15 +8,45 @@
 
   const backend='https://lab-safety-group-420079918.butterybat5.chatgpt.site';
   const plan=$('modelPlan'),names={'step-5':'Step-5','qwen3-vl-plus':'千问 Qwen3-VL-Plus','deepseek-v4-pro':'DeepSeek V4 Pro'};
-  const modelList=()=>plan.value.split(',');
-  const modelNames=models=>models.map(m=>names[m]).join(' + ');
+  const picks=[$('readerA'),$('readerB'),$('judge')];
+  const review=m=>m==='deepseek-v4-pro'||m.startsWith('review:');
+  const raw=m=>m.replace(/^review:/,'');
+  const modelList=()=>picks.map(e=>e.value).filter(Boolean);
+  const modelName=m=>names[m]||'百炼 · '+raw(m);
+  const modelNames=models=>models.map(modelName).join(' + ');
   function describePlan(){
-    const models=modelList(),visionModels=models.filter(m=>m!=='deepseek-v4-pro');
+    const models=modelList(),visionModels=models.filter(m=>!review(m)),judge=models.find(review);
     $('planTitle').textContent=models.length===1?'单模型识图':models.length===2?'双模型联合分析':'三模型联合分析';
     $('planInfo').textContent='图片发送给 '+modelNames(visionModels)+(visionModels.length===2?' 分别识图，逐类合并证据。':' 识图。')+
-      (models.includes('deepseek-v4-pro')?'DeepSeek 只接收文字证据和现场条件进行复核。':'')+'最终生成一份六类报告。';
+      (judge?modelName(judge)+' 只接收文字证据和现场条件进行复核。':'')+'最终生成一份六类报告。';
+    for(const el of picks)for(const option of el.options)
+      option.disabled=!!option.value&&picks.some(other=>other!==el&&raw(other.value)===raw(option.value));
+    plan.value=Array.from(plan.options).some(o=>o.value===models.join(','))?models.join(','):'custom';
   }
-  plan.addEventListener('change',describePlan);describePlan();
+  function preset(){
+    const ids=plan.value.split(','),readers=ids.filter(m=>!review(m));
+    picks[0].value=readers[0];picks[1].value=readers[1]||'';picks[2].value=ids.find(review)||'';
+    describePlan();
+  }
+  function catalog(enabled=Object.keys(names)){
+    const prior=modelList(),readers=enabled.filter(m=>!review(m)),reviews=enabled.filter(review);
+    const top=['step-5','qwen3-vl-plus','qwen4-max','qwen3.7-plus','qwen3.8-flash','deepseek-v4-pro','review:qwen-plus','review:deepseek-v4.1-flash'];
+    for(const [i,el] of picks.entries()){
+      el.replaceChildren();
+      if(i>0)el.add(new Option(i===1?'不添加':'不复核',''));
+      const list=i===2?reviews:readers;
+      for(const id of [...top.filter(m=>list.includes(m)),...list.filter(m=>!top.includes(m)).sort()])el.add(new Option(modelName(id),id));
+    }
+    if(prior.length&&prior.every(m=>enabled.includes(m))){
+      const visual=prior.filter(m=>!review(m));
+      picks[0].value=visual[0];picks[1].value=visual[1]||'';picks[2].value=prior.find(review)||'';
+      describePlan();
+    }else{plan.value='step-5,deepseek-v4-pro';preset();}
+    $('catalogHint').textContent=enabled.length>3?'可选 '+readers.length+' 个识图模型、'+reviews.length+' 个复核模型。可直接调整上方三项。部分百炼模型可能受账户权限、地区或输出格式限制。':'登录并获得授权后可选择更多百炼模型。';
+  }
+  plan.addEventListener('change',preset);
+  for(const el of picks)el.addEventListener('change',describePlan);
+  catalog();
   let verified=false,personal=false,testing=false,verifying=false;
   const endpoint=$('endpoint'),modelId=$('modelId'),apiKey=$('apiKey'),jsonMode=$('jsonMode');
   const personalFields=[endpoint,modelId,apiKey,jsonMode];
@@ -108,14 +138,17 @@
     try{return vision.parse(text,views,conditions);}
     catch{throw Error('个人模型未返回完整的六类风险报告，请确认模型支持图片和 JSON 输出。');}
   }
-  function quota(n){$('quota').textContent='今日组内剩余 '+n+' / 20 次，北京时间零点重置。';}
+  function quota(result){
+    const personal=Number.isInteger(result.personalRemaining)?'个人剩余 '+result.personalRemaining+' / '+result.personalLimit+' 次，':'';
+    $('quota').textContent='今日'+personal+'组内剩余 '+result.remaining+' / 20 次，北京时间零点重置。';
+  }
   async function groupRequest(path,data,signal){
     let response;
     try{response=await fetch(backend+'/api/'+path,{method:'POST',redirect:'error',cache:'no-store',credentials:'omit',signal,
       headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,token})});}
     catch(e){if(signal.aborted)throw e;throw Error('无法连接组内服务，请检查网络后重试。');}
     const result=await response.json().catch(()=>({}));
-    if(Number.isInteger(result.remaining))quota(result.remaining);
+    if(Number.isInteger(result.remaining))quota(result);
     if(response.status===401)signOut();
     if(response.status===403&&['check','analyze'].includes(path)){
       verified=false;reports.clear();$('identity').textContent='组内模型未授权';$('quota').textContent='';updateRunState();
@@ -149,7 +182,7 @@
     token='';verified=false;isAdmin=false;reports.clear();
     endpoint.value=modelId.value=apiKey.value='';jsonMode.checked=true;testMessage();
     $('users').replaceChildren();$('adminPanel').hidden=$('profile').hidden=true;$('signIn').hidden=false;
-    plan.selectedIndex=2;describePlan();$('signIn').reset();$('changePassword').reset();$('changeBox').open=false;
+    plan.value='step-5,deepseek-v4-pro';preset();catalog();$('signIn').reset();$('changePassword').reset();$('changeBox').open=false;
     $('quota').textContent='每日共用 20 次，北京时间零点重置。';$('accountMsg').textContent='';
     $('clear').click();setStatus('请登录组内账号。');selectEntry(false);showPage(false);
   }
@@ -161,6 +194,7 @@
     finally{verifying=false;updateRunState();}
   }
   function renderUsers({users}){
+    const offset=$('users').scrollTop;
     $('users').replaceChildren();
     if(!users.length)$('users').textContent='暂时没有新注册的用户。';
     for(const u of users){
@@ -171,8 +205,20 @@
         renderUsers(await request('permission',{target:u.name,allow:!u.allowed}));
         $('accountMsg').textContent=u.name+(u.allowed?' 已撤销授权。':' 已获组内模型权限。');
       });
-      row.append(label,btn);$('users').append(row);
+      const controls=document.createElement('div'),input=document.createElement('input'),save=document.createElement('button');
+      controls.className='limitControls';input.type='number';input.min='0';input.max='20';input.step='1';
+      input.setAttribute('aria-label',u.name+' 每日上限');input.value=u.daily_limit;
+      save.className='btn btn-secondary';save.textContent='保存额度';
+      save.onclick=()=>act(async()=>{
+        const limit=input.valueAsNumber;
+        if(!Number.isInteger(limit)||limit<0||limit>20)throw Error('请输入 0 至 20 的整数。');
+        renderUsers(await request('limit',{target:u.name,limit}));
+        $('accountMsg').textContent=u.name+' 每日上限已设为 '+limit+' 次。';
+      });
+      controls.append('今日已用 '+u.used+' 次 · 每日上限',input,save);
+      row.append(label,btn,controls);$('users').append(row);
     }
+    $('users').scrollTop=offset;
   }
   async function refresh(){
     const u=await request('me');isAdmin=u.admin;verified=u.allowed;
@@ -182,7 +228,7 @@
     setStatus(verified?'已登录，可上传图片并选择分析模型。':'请联系管理员授权，然后点击刷新权限。');
     if(!verified){reports.clear();resetReport();$('quota').textContent='请联系管理员授权，然后点击刷新权限。';}
     if(isAdmin)renderUsers(await request('members'));
-    if(verified)await request('check');
+    if(verified){const data=await request('check');catalog(data.enabled);}
   }
   const enter=route=>act(async()=>{
     const name=$('username').value.trim(),password=$('password').value;
@@ -208,7 +254,7 @@
 
   const vision=window.LabVision;
   const CATEGORIES=vision.categories;
-  const controls=[plan,depthSel,$('scope'),...vision.fields.map($)];
+  const controls=[plan,...picks,depthSel,$('scope'),...vision.fields.map($)];
   let generation=0, lastRun=null;
   const reports=new Map();
   async function reportKey(items,model,depth,scope,conditions){
@@ -248,7 +294,7 @@
     for(const el of modes)el.disabled=busy;
     for(const el of document.querySelectorAll('#entryPage input,#entryPage button'))el.disabled=busy;
     for(const el of [...personalFields,$('testApi'),$('forgetApi')])el.disabled=busy||!personal;
-    for(const el of document.querySelectorAll('#groupPanel button,#groupPanel input,#adminPanel button'))el.disabled=busy||personal;
+    for(const el of document.querySelectorAll('#groupPanel button,#groupPanel input,#adminPanel button,#adminPanel input'))el.disabled=busy||personal;
     dropZone.classList.toggle('is-busy',!!controller);dropZone.setAttribute('aria-disabled',controller?'true':'false');
   }
 
@@ -618,6 +664,7 @@
     let cfg=null;
     try{if(personal)cfg=personalConfig();}catch(e){showError(e.message);return;}
     const models=cfg?[]:modelList(),model=cfg?'个人 API · '+cfg.id:modelNames(models);
+    if(!cfg&&(!models.length||new Set(models.map(raw)).size!==models.length)){showError('请选用不同的模型。');return;}
     const id=++generation, started=performance.now(), depth=depthSel.value;
     const conditions=vision.fields.map(key=>$(key).value);
     const review=true;
@@ -632,7 +679,7 @@
     resultEl.classList.remove('placeholder');resultEl.classList.add('is-loading');
     resultEl.textContent='正在准备 '+images.length+' 张现场图片'+(views.length>images.length?'及局部放大视图':'')+'…';
     try{
-      const key=await reportKey(images,cfg?[model,cfg.url,cfg.json]:model,depth,scope,conditions).catch(()=>null);
+      const key=await reportKey(images,cfg?[model,cfg.url,cfg.json]:models,depth,scope,conditions).catch(()=>null);
       signal.throwIfAborted();
       for(const [k,entry] of reports)if(Date.now()-entry.at>600000)reports.delete(k);
       const previous=reports.get(key);
@@ -662,7 +709,7 @@
       if(data.report?.findings?.length!==6)throw Error('未收到完整的六类分析结果。');
       if(!cfg&&(JSON.stringify(data.report.models)!==JSON.stringify(models)||
           (models.length>1&&data.report.joint?.version!==1)||
-          (models.includes('deepseek-v4-pro')&&!data.report.findings.every(f=>f.assessment&&f.recommendation)))){
+          (models.some(m=>m==='deepseek-v4-pro'||m.startsWith('review:'))&&!data.report.findings.every(f=>f.assessment&&f.recommendation)))){
         throw Error('未收到所选模型的完整报告，请刷新页面后再试。');
       }
       lastRun={model,depth:depthSel.selectedOptions[0].textContent,time:new Date().toLocaleString('zh-CN'),duration:seconds()};
