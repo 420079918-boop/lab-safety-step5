@@ -1,7 +1,7 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const statusEl=$('status'), errorEl=$('error'), resultEl=$('result'), rawEl=$('raw');
-  const runBtn=$('run'), filesInput=$('files'), replaceInput=$('replaceFiles'), code=$('groupCode'),verify=$('verify'),depthSel=$('depth');
+  const runBtn=$('run'), filesInput=$('files'), replaceInput=$('replaceFiles'), depthSel=$('depth');
   const dropZone=$('drop'), dropText=$('dropText'), thumbsEl=$('thumbs');
   let images=[], controller=null, lastResult=null;
   let imageSeq=0, dragIndex=null, replaceIndex=null;
@@ -33,12 +33,12 @@
   }
   function switchMode(usePersonal){
     if(controller||testing||verifying||personal===usePersonal)return;
-    personal=usePersonal;
+    personal=usePersonal;$('adminPanel').hidden=personal||!isAdmin;
     modes.forEach((button,i)=>button.setAttribute('aria-pressed',String(personal===(i===1))));
     $('groupPanel').hidden=$('groupNote').hidden=personal;
     $('personalPanel').hidden=$('personalModel').hidden=!personal;
     reports.clear();resetReport();showError('');testMessage();updateRunState();
-    setStatus(personal?'填写个人接口、模型 ID 和密钥后即可分析。':verified?'组内访问码已验证。':'请输入组内访问码。');
+    setStatus(personal?'填写个人接口、模型 ID 和密钥后即可分析。':verified?'联合分析已授权。':'请登录并确认联合分析权限。');
   }
   modes[0].onclick=()=>switchMode(false);
   modes[1].onclick=()=>switchMode(true);
@@ -100,25 +100,72 @@
   async function groupRequest(path,data,signal){
     let response;
     try{response=await fetch(backend+'/api/'+path,{method:'POST',redirect:'error',cache:'no-store',credentials:'omit',signal,
-      headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,code:code.value.trim()})});}
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,token})});}
     catch(e){if(signal.aborted)throw e;throw Error('无法连接组内服务，请检查网络后重试。');}
     const result=await response.json().catch(()=>({}));
     if(Number.isInteger(result.remaining))quota(result.remaining);
-    if(response.status===403){verified=false;reports.clear();updateRunState();}
-    if(!response.ok||!Number.isInteger(result.remaining))throw Error(result.error||'组内服务未返回有效结果，请稍后再试。');
+    if(response.status===401)signOut();
+    if(response.status===403&&['check','analyze'].includes(path)){
+      verified=false;reports.clear();$('identity').textContent='联合分析未授权';$('quota').textContent='';updateRunState();
+    }
+    if(!response.ok||(['analyze','check'].includes(path)&&!Number.isInteger(result.remaining)))throw Error(result.error||'组内服务未返回有效结果，请稍后再试。');
     return result;
   }
-  code.addEventListener('input',()=>{verified=false;reports.clear();resetReport();showError('');$('quota').textContent='请输入访问码后验证。';updateRunState();});
-  code.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();verify.click();}});
-  verify.addEventListener('click',async()=>{
-    if(personal||controller||verifying||!code.value.trim())return;
-    verifying=true;verified=false;showError('');verify.textContent='验证中';updateRunState();
-    try{
-      const data=await groupRequest('check',{},AbortSignal.timeout(15000));
-      verified=true;setStatus(data.remaining?'验证通过，可上传图片开始分析。':'今日分析额度已用完。');
-    }catch(e){verified=false;showError(e.name==='TimeoutError'?'验证超时，请重试。':e.message);setStatus('请核对访问码或网络。');}
-    finally{verifying=false;verify.textContent='验证';updateRunState();}
+  let token='',isAdmin=false;
+  const request=(route,data={})=>groupRequest(route,data,AbortSignal.timeout(20000));
+  function signOut(){
+    token='';verified=false;isAdmin=false;reports.clear();
+    $('users').replaceChildren();$('adminPanel').hidden=$('profile').hidden=true;$('signIn').hidden=false;
+    $('signIn').reset();$('changePassword').reset();$('changeBox').open=false;
+    $('quota').textContent='每日共用 20 次，北京时间零点重置。';$('accountMsg').textContent='';
+    $('clear').click();setStatus('请登录组内账号。');
+  }
+  async function act(fn){
+    if(controller||personal||verifying)return;
+    verifying=true;updateRunState();$('accountMsg').textContent='处理中…';showError('');
+    try{await fn();if($('accountMsg').textContent==='处理中…')$('accountMsg').textContent='';}
+    catch(e){$('accountMsg').textContent=e.name==='TimeoutError'?'请求超时，请重试。':e.message;}
+    finally{verifying=false;updateRunState();}
+  }
+  function renderUsers({users}){
+    $('users').replaceChildren();
+    if(!users.length)$('users').textContent='暂时没有新注册的用户。';
+    for(const u of users){
+      const row=document.createElement('div'),label=document.createElement('span'),btn=document.createElement('button');
+      row.className='memberRow';label.textContent=u.name+' · '+(u.allowed?'已授权':'未授权')+' · '+new Date(u.created).toLocaleString('zh-CN');
+      btn.className='btn '+(u.allowed?'btn-secondary':'btn-primary');btn.textContent=u.allowed?'撤销授权':'允许联合分析';
+      btn.onclick=()=>act(async()=>{
+        renderUsers(await request('permission',{target:u.name,allow:!u.allowed}));
+        $('accountMsg').textContent=u.name+(u.allowed?' 已撤销授权。':' 已获联合分析权限。');
+      });
+      row.append(label,btn);$('users').append(row);
+    }
+  }
+  async function refresh(){
+    const u=await request('me');isAdmin=u.admin;verified=u.allowed;
+    $('profile').hidden=false;$('signIn').hidden=true;$('adminPanel').hidden=!isAdmin;
+    $('identity').textContent=u.name+' · '+(isAdmin?'管理员':verified?'已授权':'等待管理员授权');
+    $('quota').textContent='';
+    setStatus(verified?'已登录，可上传图片进行联合分析。':'请联系管理员授权，然后点击刷新权限。');
+    if(!verified){reports.clear();resetReport();$('quota').textContent='请联系管理员授权，然后点击刷新权限。';}
+    if(isAdmin)renderUsers(await request('members'));
+    if(verified)await request('check');
+  }
+  const enter=route=>act(async()=>{
+    const name=$('username').value.trim(),password=$('password').value;
+    if(!/^[a-zA-Z0-9_]{3,32}$/.test(name)||password.trim().length<12)throw Error('请核对用户名格式，密码至少 12 位。');
+    token=(await request(route,{name,password})).token;$('password').value='';
+    $('profile').hidden=false;$('signIn').hidden=true;await refresh();
   });
+  $('signIn').onsubmit=e=>{e.preventDefault();enter('login')};
+  $('register').onclick=()=>enter('register');
+  $('logout').onclick=()=>act(async()=>{try{await request('logout')}finally{signOut()}});
+  $('refreshUser').onclick=()=>act(refresh);
+  $('reloadUsers').onclick=()=>act(async()=>renderUsers(await request('members')));
+  $('changePassword').onsubmit=e=>{e.preventDefault();act(async()=>{
+    await request('password',{password:$('currentPass').value,next:$('nextPass').value});
+    signOut();$('accountMsg').textContent='密码已修改，请重新登录。';
+  })};
 
   const vision=window.LabVision;
   const CATEGORIES=vision.categories;
@@ -161,7 +208,7 @@
     const busy=!!controller||verifying||testing;
     for(const el of modes)el.disabled=busy;
     for(const el of [...personalFields,$('testApi'),$('forgetApi')])el.disabled=busy||!personal;
-    code.disabled=busy||personal;verify.disabled=busy||personal||!code.value.trim();
+    for(const el of document.querySelectorAll('#groupPanel button,#groupPanel input,#adminPanel button'))el.disabled=busy||personal;
     dropZone.classList.toggle('is-busy',!!controller);dropZone.setAttribute('aria-disabled',controller?'true':'false');
   }
 
@@ -550,6 +597,7 @@
       for(const [k,entry] of reports)if(Date.now()-entry.at>600000)reports.delete(k);
       const previous=reports.get(key);
       if(previous){
+        if(!cfg)await groupRequest('check',{},signal);
         presentReport(previous.data,previous.run);
         setStatus('已复用本页报告（'+previous.run.time+'），未再次上传。取消勾选复用即可重新识别。');
         return;

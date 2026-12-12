@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.13-joint1" />
+<meta name="version" content="2026.12.13-accounts1" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5 与 DeepSeek 联合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
@@ -338,6 +338,16 @@
   #regionHelp{font-size:14px;color:#075985;margin:10px 0 14px}
   #regionReset{margin-right:auto}#regionReset[hidden]{display:none}
   @media(max-width:540px){.detail-dialog{padding:16px}.detail-dialog .actions .btn{flex:initial;padding-inline:10px}.detail-dialog h2{font-size:18px}}
+#adminPanel[hidden],#groupPanel [hidden]{display:none}
+  #groupPanel input{width:100%;margin:5px 0;font-size:15px}
+  .accountActions,.memberRow{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:9px 0}
+  #adminPanel .btn,#groupPanel .btn{padding:9px 15px;font-size:14px}
+  #adminPanel{margin-top:14px;background:#eff6ffce;border:1px solid #bfdbfe;border-radius:16px;padding:15px;color:#1e3a8a}
+  #users{max-height:335px;overflow:auto}
+  .memberRow{border-top:1px solid #cbdcf1;padding:10px 0;justify-content:space-between;overflow-wrap:anywhere}
+  #groupPanel small,#adminPanel p,#accountMsg,#groupPanel summary{font-size:14px;line-height:1.6;color:#475569}
+  #groupPanel summary{cursor:pointer}
+  #accountMsg{color:#92400e}
 </style>
 </head>
 <body>
@@ -412,11 +422,25 @@
           </div>
         </div>
         <div class="field" id="groupPanel">
-          <label for="groupCode">组内访问码</label>
-          <div style="display:flex;gap:8px">
-            <input id="groupCode" type="password" maxlength="32" autocomplete="off" placeholder="输入组内访问码" style="flex:1;min-width:0;font-size:16px" />
-            <button type="button" class="btn btn-secondary" id="verify" style="padding:10px 16px">验证</button>
+          <form id="signIn">
+            <label for="username">组内账号</label>
+            <input id="username" placeholder="3–32 位英文字母、数字或下划线" maxlength="32" autocomplete="username" autocapitalize="none" required>
+            <input id="password" type="password" placeholder="密码，至少 12 位" aria-label="密码" maxlength="128" autocomplete="current-password" required>
+            <div class="accountActions"><button class="btn btn-primary" type="submit">登录</button><button type="button" class="btn btn-secondary" id="register">注册账号</button></div>
+            <small>注册后由管理员授权。请勿复用其他网站密码。</small>
+          </form>
+          <div hidden id="profile">
+            <strong id="identity"></strong>
+            <div class="accountActions"><button class="btn btn-secondary" id="refreshUser">刷新权限</button><button class="btn btn-secondary" id="logout">退出登录</button></div>
+            <details id="changeBox"><summary>修改密码</summary>
+              <form id="changePassword">
+                <input type="password" id="currentPass" aria-label="当前密码" placeholder="当前密码" autocomplete="current-password" maxlength="128" required>
+                <input type="password" id="nextPass" aria-label="新密码" placeholder="新密码，至少 12 位" autocomplete="new-password" maxlength="128" required>
+                <button class="btn btn-secondary" type="submit">修改并退出</button>
+              </form>
+            </details>
           </div>
+          <div id="accountMsg" role="status"></div>
           <p id="quota" role="status" style="margin-top:8px;font-size:14px;color:#475569">每日共用 20 次，北京时间零点重置。</p>
         </div>
         <div class="field" id="personalModel" hidden>
@@ -424,10 +448,15 @@
           <input type="text" id="modelId" maxlength="160" placeholder="服务商提供的识图模型 ID" autocomplete="off" spellcheck="false" />
         </div>
       </div>
+      <section id="adminPanel" hidden>
+        <div class="accountActions"><strong>联合分析授权</strong><button class="btn btn-secondary" id="reloadUsers">刷新名单</button></div>
+        <p>确认组员的用户名和注册时间后再授权。撤销后将阻止新的联合分析。</p>
+        <div id="users"></div>
+      </section>
       <div id="personalPanel" class="custom-api-panel" hidden>
         <div class="custom-api-note">
           <strong>浏览器直连 · 使用个人额度</strong>
-          <span>无需组内访问码。图片和密钥只发往下方接口，不经过组内后端。密钥仅在当前页面使用，刷新后清除。请使用可信的 HTTPS 接口和限额密钥。</span>
+          <span>无需组内登录。图片和密钥只发往下方接口，不经过组内后端。密钥仅在当前页面使用，刷新后清除。请使用可信的 HTTPS 接口和限额密钥。</span>
         </div>
         <div class="field">
           <label for="endpoint">接口地址（兼容 OpenAI Chat Completions）</label>
@@ -492,7 +521,7 @@
           清空
         </button>
       </div>
-      <div class="status" id="status" role="status" aria-live="polite">请输入组内访问码。</div>
+      <div class="status" id="status" role="status" aria-live="polite">请登录组内账号。</div>
       <div class="error" id="error" role="alert"></div>
     </section>
 
@@ -543,6 +572,6 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./app.js?v=joint1"></script>
+<script src="./app.js?v=accounts1"></script>
 </body>
 </html>
