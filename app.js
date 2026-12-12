@@ -7,7 +7,16 @@
   let imageSeq=0, dragIndex=null, replaceIndex=null;
 
   const backend='https://lab-safety-group-420079918.butterybat5.chatgpt.site';
-  const groupModel='Step-5 + DeepSeek 联合分析';
+  const plan=$('modelPlan'),names={'step-5':'Step-5','qwen3-vl-plus':'千问 Qwen3-VL-Plus','deepseek-v4-pro':'DeepSeek V4 Pro'};
+  const modelList=()=>plan.value.split(',');
+  const modelNames=models=>models.map(m=>names[m]).join(' + ');
+  function describePlan(){
+    const models=modelList(),visionModels=models.filter(m=>m!=='deepseek-v4-pro');
+    $('planTitle').textContent=models.length===1?'单模型识图':models.length===2?'双模型联合分析':'三模型联合分析';
+    $('planInfo').textContent='图片发送给 '+modelNames(visionModels)+(visionModels.length===2?' 分别识图，逐类合并证据。':' 识图。')+
+      (models.includes('deepseek-v4-pro')?'DeepSeek 只接收文字证据和现场条件进行复核。':'')+'最终生成一份六类报告。';
+  }
+  plan.addEventListener('change',describePlan);describePlan();
   let verified=false,personal=false,testing=false,verifying=false;
   const endpoint=$('endpoint'),modelId=$('modelId'),apiKey=$('apiKey'),jsonMode=$('jsonMode');
   const personalFields=[endpoint,modelId,apiKey,jsonMode];
@@ -38,7 +47,7 @@
     $('groupPanel').hidden=$('groupNote').hidden=personal;
     $('personalPanel').hidden=$('personalModel').hidden=!personal;
     reports.clear();resetReport();showError('');testMessage();updateRunState();
-    setStatus(personal?'填写个人接口、模型 ID 和密钥后即可分析。':verified?'联合分析已授权。':'请登录并确认联合分析权限。');
+    setStatus(personal?'填写个人接口、模型 ID 和密钥后即可分析。':verified?'组内模型已授权。':'请登录并确认组内模型权限。');
   }
   modes[0].onclick=()=>{
     if(!token&&personal){$('forgetApi').click();switchMode(false);signOut();return;}
@@ -109,7 +118,7 @@
     if(Number.isInteger(result.remaining))quota(result.remaining);
     if(response.status===401)signOut();
     if(response.status===403&&['check','analyze'].includes(path)){
-      verified=false;reports.clear();$('identity').textContent='联合分析未授权';$('quota').textContent='';updateRunState();
+      verified=false;reports.clear();$('identity').textContent='组内模型未授权';$('quota').textContent='';updateRunState();
     }
     if(!response.ok||(['analyze','check'].includes(path)&&!Number.isInteger(result.remaining)))throw Error(result.error||'组内服务未返回有效结果，请稍后再试。');
     return result;
@@ -140,7 +149,7 @@
     token='';verified=false;isAdmin=false;reports.clear();
     endpoint.value=modelId.value=apiKey.value='';jsonMode.checked=true;testMessage();
     $('users').replaceChildren();$('adminPanel').hidden=$('profile').hidden=true;$('signIn').hidden=false;
-    $('signIn').reset();$('changePassword').reset();$('changeBox').open=false;
+    plan.selectedIndex=2;describePlan();$('signIn').reset();$('changePassword').reset();$('changeBox').open=false;
     $('quota').textContent='每日共用 20 次，北京时间零点重置。';$('accountMsg').textContent='';
     $('clear').click();setStatus('请登录组内账号。');selectEntry(false);showPage(false);
   }
@@ -157,10 +166,10 @@
     for(const u of users){
       const row=document.createElement('div'),label=document.createElement('span'),btn=document.createElement('button');
       row.className='memberRow';label.textContent=u.name+' · '+(u.allowed?'已授权':'未授权')+' · '+new Date(u.created).toLocaleString('zh-CN');
-      btn.className='btn '+(u.allowed?'btn-secondary':'btn-primary');btn.textContent=u.allowed?'撤销授权':'允许联合分析';
+      btn.className='btn '+(u.allowed?'btn-secondary':'btn-primary');btn.textContent=u.allowed?'撤销授权':'授权组内模型';
       btn.onclick=()=>act(async()=>{
         renderUsers(await request('permission',{target:u.name,allow:!u.allowed}));
-        $('accountMsg').textContent=u.name+(u.allowed?' 已撤销授权。':' 已获联合分析权限。');
+        $('accountMsg').textContent=u.name+(u.allowed?' 已撤销授权。':' 已获组内模型权限。');
       });
       row.append(label,btn);$('users').append(row);
     }
@@ -170,7 +179,7 @@
     $('profile').hidden=false;$('signIn').hidden=true;$('adminPanel').hidden=!isAdmin;
     $('identity').textContent=u.name+' · '+(isAdmin?'管理员':verified?'已授权':'等待管理员授权');
     $('quota').textContent='';
-    setStatus(verified?'已登录，可上传图片进行联合分析。':'请联系管理员授权，然后点击刷新权限。');
+    setStatus(verified?'已登录，可上传图片并选择分析模型。':'请联系管理员授权，然后点击刷新权限。');
     if(!verified){reports.clear();resetReport();$('quota').textContent='请联系管理员授权，然后点击刷新权限。';}
     if(isAdmin)renderUsers(await request('members'));
     if(verified)await request('check');
@@ -199,7 +208,7 @@
 
   const vision=window.LabVision;
   const CATEGORIES=vision.categories;
-  const controls=[depthSel,$('scope'),...vision.fields.map($)];
+  const controls=[plan,depthSel,$('scope'),...vision.fields.map($)];
   let generation=0, lastRun=null;
   const reports=new Map();
   async function reportKey(items,model,depth,scope,conditions){
@@ -547,12 +556,12 @@
   }
   function jointLabel(data){
     const n=data.joint.conflicts;
-    return 'Step-5 + DeepSeek 已联合分析六类风险'+(n?'，其中 '+n+' 项判断有分歧，请优先核实。':'。');
+    return modelNames(data.joint.models)+' 已联合分析六类风险'+(n?'，其中 '+n+' 项判断有分歧，请优先核实。':'。');
   }
   function render(data){
     resultEl.innerHTML='';resultEl.classList.remove('placeholder','is-loading');
     const coverage=document.createElement('p');coverage.className='panel-sub';coverage.style.marginBottom='10px';
-    coverage.textContent=lastRun.coverage;resultEl.appendChild(coverage);
+    coverage.textContent=(data.models?.length===1?modelNames(data.models)+' · ':'')+lastRun.coverage;resultEl.appendChild(coverage);
     const summary=document.createElement('div');summary.className='summary';
     summary.textContent=data.summary||'模型未返回概览。';resultEl.appendChild(summary);
 
@@ -608,7 +617,7 @@
     if(!images.length||!images.every(item=>item.status==='ready')||testing||verifying||(!personal&&!verified))return;
     let cfg=null;
     try{if(personal)cfg=personalConfig();}catch(e){showError(e.message);return;}
-    const model=cfg?'个人 API · '+cfg.id:groupModel;
+    const models=cfg?[]:modelList(),model=cfg?'个人 API · '+cfg.id:modelNames(models);
     const id=++generation, started=performance.now(), depth=depthSel.value;
     const conditions=vision.fields.map(key=>$(key).value);
     const review=true;
@@ -646,13 +655,15 @@
         if(urls.reduce((n,url)=>n+url.length,0)>12*1024*1024-4096)
           throw Error('整图与放大区域合计过大。请降低分析深度或减少图片后重试，本次未提交。');
         signal.throwIfAborted();
-        phase='Step-5 与 DeepSeek 正在联合分析六类风险';update();resultEl.textContent=phase+'…';
-        data=await groupRequest('analyze',{urls,sizes:images.map(item=>[item.width,item.height]),regions:requested,depth,scope,conditions},signal);
+        phase=model+' 正在分析六类风险';update();resultEl.textContent=phase+'…';
+        data=await groupRequest('analyze',{models,urls,sizes:images.map(item=>[item.width,item.height]),regions:requested,depth,scope,conditions},signal);
       }
       signal.throwIfAborted();
       if(data.report?.findings?.length!==6)throw Error('未收到完整的六类分析结果。');
-      if(!cfg&&(data.report.joint?.version!==1||!data.report.findings.every(f=>f.assessment&&f.recommendation))){
-        throw Error('未收到完整的双模型联合报告，请刷新页面后再试。');
+      if(!cfg&&(JSON.stringify(data.report.models)!==JSON.stringify(models)||
+          (models.length>1&&data.report.joint?.version!==1)||
+          (models.includes('deepseek-v4-pro')&&!data.report.findings.every(f=>f.assessment&&f.recommendation)))){
+        throw Error('未收到所选模型的完整报告，请刷新页面后再试。');
       }
       lastRun={model,depth:depthSel.selectedOptions[0].textContent,time:new Date().toLocaleString('zh-CN'),duration:seconds()};
       lastRun.coverage=images.length+' 张整图'+views.filter(v=>v.region).map(v=>' · 图 '+v.image+(v.manual?' 框选区域':' '+v.label)).join('');
