@@ -76,7 +76,7 @@
   }
   function switchMode(usePersonal){
     if(controller||testing||verifying||personal===usePersonal)return;
-    personal=usePersonal;$('adminPanel').hidden=personal||!isAdmin;
+    personal=usePersonal;$('openAdmin').hidden=personal||!isAdmin;
     modes.forEach((button,i)=>button.setAttribute('aria-pressed',String(personal===(i===1))));
     $('groupPanel').hidden=$('groupNote').hidden=personal;
     $('personalPanel').hidden=$('personalModel').hidden=!personal;
@@ -220,17 +220,25 @@
   function signOut(){
     token='';verified=false;isAdmin=false;reports.clear();
     endpoint.value=modelId.value=apiKey.value='';jsonMode.checked=true;testMessage();
-    $('users').replaceChildren();$('adminPanel').hidden=$('profile').hidden=true;$('signIn').hidden=false;
+    $('adminPanel').close();$('adminStatus').textContent='';$('adminCap').value='';
+    $('users').replaceChildren();$('openAdmin').hidden=$('profile').hidden=true;$('signIn').hidden=false;
     plan.value='step-5,deepseek-v4-pro';preset();catalog();$('signIn').reset();$('changePassword').reset();$('changeBox').open=false;
     showSaved();$('quota').textContent='登录后查看每日额度，北京时间零点重置。';$('accountMsg').textContent='';
     $('clear').click();setStatus('请登录组内账号。');selectEntry(false);showPage(false);
   }
   async function act(fn){
     if(controller||personal||verifying)return;
+    if($('adminPanel').open)$('adminStatus').textContent='处理中…';
     verifying=true;updateRunState();$('accountMsg').textContent='处理中…';showError('');
     try{await fn();if($('accountMsg').textContent==='处理中…')$('accountMsg').textContent='';}
     catch(e){$('accountMsg').textContent=e.name==='TimeoutError'?'请求超时，请重试。':e.message;}
-    finally{verifying=false;updateRunState();}
+    finally{
+      if($('adminPanel').open){
+        $('adminStatus').textContent=$('accountMsg').textContent;
+        $('accountMsg').textContent='';
+      }
+      verifying=false;updateRunState();
+    }
   }
   function renderUsers({users,adminLimit}){
     $('adminCap').value=adminLimit;
@@ -262,12 +270,12 @@
   }
   async function refresh(){
     const u=await request('me');isAdmin=u.admin;verified=u.allowed;
-    $('profile').hidden=false;$('signIn').hidden=true;$('adminPanel').hidden=!isAdmin;
+    $('profile').hidden=false;$('signIn').hidden=true;$('openAdmin').hidden=!isAdmin;
     $('identity').textContent=u.name+' · '+(isAdmin?'管理员':verified?'已授权':'等待管理员授权');
     $('quota').textContent='';
     setStatus(verified?'已登录，可上传图片并选择分析模型。':'请联系管理员授权，然后点击刷新权限。');
     if(!verified){reports.clear();resetReport();$('quota').textContent='请联系管理员授权，然后点击刷新权限。';}
-    if(isAdmin)renderUsers(await request('members'));
+
     if(verified){const data=await request('check');catalog(data.enabled);}
   }
   $('saveAdmin').onclick=()=>act(async()=>{
@@ -325,7 +333,22 @@
   showPage(false);
   $('logout').onclick=()=>act(async()=>{try{await request('logout')}finally{signOut()}});
   $('refreshUser').onclick=()=>act(refresh);
-  $('reloadUsers').onclick=()=>act(async()=>renderUsers(await request('members')));
+  function loadMembers(){
+    return act(async()=>{
+      $('saveAdmin').hidden=true;
+      $('adminCap').value='';
+      $('users').replaceChildren();
+      renderUsers(await request('members'));
+      $('saveAdmin').hidden=false;
+    });
+  }
+  $('openAdmin').onclick=()=>{
+    if(!isAdmin||personal||verifying||controller)return;
+    $('adminPanel').showModal();
+    loadMembers();
+  };
+  $('closeAdmin').onclick=()=>$('adminPanel').close();
+  $('reloadUsers').onclick=loadMembers;
   $('changePassword').onsubmit=e=>{e.preventDefault();act(async()=>{
     await request('password',{password:$('currentPass').value,next:$('nextPass').value});
     if(savedDevice&&$('identity').textContent.startsWith(savedDevice.name+' ·'))await clearSaved();
