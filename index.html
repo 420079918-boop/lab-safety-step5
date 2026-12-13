@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.14-twin1" />
+<meta name="version" content="2026.12.14-twin2" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
@@ -693,8 +693,9 @@
         <a class="btn btn-primary" target="_blank" rel="noopener noreferrer" href="https://jimeng.jianying.com/ai-tool/home">打开即梦</a></div>
         <p class="panel-sub" id="shotGuide"></p>
         <details><summary>本机直连 · Blender 与即梦</summary>
-          <p class="panel-sub">在项目电脑运行「启动工作台连接.cmd」。首次使用需单独授权即梦。生成使用固定示例分镜和首尾帧，消耗个人即梦积分，成片在即梦资产中查看。</p>
+          <p class="panel-sub">在安装 Blender 的电脑上双击「启动工作台连接.cmd」，保持窗口开启，再点「检测连接」。如浏览器询问，请允许此网站访问本地网络。检测不消耗积分。首次使用需单独授权即梦。生成使用固定示例分镜和首尾帧，消耗个人即梦积分，成片在即梦资产中查看。</p>
           <div class="twin-row">
+            <button class="btn btn-secondary" data-local="health">检测连接</button>
             <button class="btn btn-secondary" data-local="blender">打开 Blender</button>
             <button class="btn btn-secondary" data-local="login">授权即梦</button>
             <button class="btn btn-primary" id="makeClip" data-local="generate">生成示例 · 5 秒</button>
@@ -739,6 +740,6 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./app.js?v=twin1"></script>
+<script src="./app.js?v=twin2"></script>
 </body>
 </html>

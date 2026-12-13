@@ -997,14 +997,21 @@
       const action=button.dataset.local==='generate'?$('shot').value:button.dataset.local;
       if(action==='report')return;
       for(const item of localButtons)item.disabled=true;
-      $('shotStatus').textContent='请在项目电脑上确认操作。';
+      const checking=action==='health';
+      $('shotStatus').textContent=checking?'正在检测本机服务，请留意浏览器的本地网络权限提示。':'请在项目电脑上确认操作。';
       try{
         const response=await fetch('http://127.0.0.1:18763/'+action,{
-          method:'POST',headers:{'X-Twin':'1'},credentials:'omit',redirect:'error',signal:AbortSignal.timeout(150000)
+          method:'POST',headers:{'X-Twin':'1'},credentials:'omit',redirect:'error',signal:AbortSignal.timeout(checking?15000:150000)
         });
-        $('shotStatus').textContent=(await response.json()).message;
+        if(!response.ok)throw new Error('Local connection failed');
+        const {message}=await response.json();
+        if(!message)throw new Error('Missing reply');
+        $('shotStatus').textContent=message+(checking?' 可打开 Blender 或单独授权即梦。':'');
       }catch{
-        $('shotStatus').textContent='未收到本机回复。请检查连接程序和浏览器本地网络权限，重试生成前先查看即梦任务。';
+        const denied=await navigator.permissions?.query({name:'loopback-network'}).then(p=>p.state==='denied').catch(()=>false);
+        $('shotStatus').textContent=(button.dataset.local==='generate'?'生成状态未知，请先查看即梦任务，避免重复扣费。':'')+
+          (denied?'浏览器已禁止访问本机。请从地址栏左侧的网站设置允许本地网络或回环网络访问，刷新后再点「检测连接」。':
+          '未收到本机回复。请确认「启动工作台连接.cmd」窗口仍在运行，并允许此网站访问本地网络。若使用内置浏览器，请用本机 Edge 或 Chrome 打开网站再点「检测连接」。');
       }finally{
         for(const item of localButtons)item.disabled=false;
       }
