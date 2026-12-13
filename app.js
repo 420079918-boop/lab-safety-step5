@@ -347,6 +347,13 @@
     return JSON.stringify([hashes,model,depth,scope,conditions,items.map(item=>item.region||null)]);
   }
   function presentReport(data,run){
+    // Keep model observations intact and attach the same verification note to both exports.
+    const labelNote='瓶签文字可能误读。请逐瓶对照原标签和台账核实品名、化学式，再单独核对瓶口是否封闭。不要仅凭识图结果判断相容性。';
+    data={...data,findings:data.findings.map(f=>{
+      if(f.category!=='化学品管理'||!/(?:瓶|试剂|标签|化学式|溶剂|药品)/.test(f.evidence)||
+         f.condition_note?.includes(labelNote))return f;
+      return {...f,condition_note:[f.condition_note,labelNote].filter(Boolean).join(' ')};
+    })};
     lastResult=data;lastRun=run;render(data);
     rawEl.textContent=JSON.stringify(data,null,2);rawEl.style.display='none';$('download').disabled=false;
   }
