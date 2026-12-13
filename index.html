@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.14-twin2" />
+<meta name="version" content="2026.12.14-twin3" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
@@ -393,7 +393,8 @@
   #twin a{font-size:14px}
   #twin details{margin:14px 0;font-size:14px}
   #twin summary{cursor:pointer;font-weight:650}
-  #twin select{padding:7px;border-radius:8px;border:1px solid #cbd5e1}
+  #twin #clipPreview{object-fit:contain;background:#eef3fa;max-height:270px}
+  #twin select{max-width:100%;padding:7px;border-radius:8px;border:1px solid #cbd5e1}
   @media(max-width:900px){.twin-grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -667,7 +668,7 @@
   </div>
   <section id="twin" class="panel">
     <div class="panel-head"><span class="step-badge">03</span><div><h2>数字孪生与风险推演</h2>
-      <p class="panel-sub">电子实验室示例 · Blender 模拟座椅占用通道。尺寸为建模假设。</p></div></div>
+      <p class="panel-sub">Blender 演示使用示例工程。Seedance 视频使用你选择的现场照片，画面仅供演示。</p></div></div>
     <div class="twin-grid">
       <div>
         <video controls playsinline preload="none" poster="./twin/start.png" src="./twin/demo.mp4" aria-label="实验室通道推演演示"></video>
@@ -683,22 +684,28 @@
         <div class="twin-row"><a href="./twin/lab.blend" download>下载 Blender 工程</a> · <a href="./twin/width.csv" download>推演数据</a> · <a href="./twin/demo.mp4" download>下载视频</a></div>
       </div>
       <div>
-        <h3>Seedance 视频创作</h3>
-        <div class="twin-row"><label for="shot">分镜</label>
-          <select id="shot"><option value="risk">椅子移入通道</option><option value="restore">椅子归位</option><option value="report" disabled>当前分析报告</option></select>
-          <a id="firstShot" download="01.png">下载首帧</a><a id="lastShot" download="02.png">下载尾帧</a>
+        <h3>用现场照片生成 Seedance 视频</h3>
+        <div class="twin-row">
+          <button type="button" class="btn btn-secondary" id="clipUpload">添加现场照片</button>
+          <select id="clipImage" aria-label="选择视频首帧"></select>
+          <a id="firstShot" download="现场首帧.jpg" hidden>下载首帧</a>
         </div>
-        <textarea id="shotText" aria-label="即梦网页提示词"></textarea>
+        <img id="clipPreview" hidden alt="将发给即梦的首帧">
+        <p id="clipInfo" class="panel-sub" role="status"></p>
+        <div class="twin-row"><label for="shot">镜头</label>
+          <select id="shot"><option value="photo">现场巡查</option><option value="report" disabled>结合当前分析报告</option></select>
+        </div>
+        <textarea id="shotText" maxlength="1000" aria-label="视频提示词"></textarea>
         <div class="twin-row"><button class="btn btn-secondary" id="copyShot">复制提示词</button>
         <a class="btn btn-primary" target="_blank" rel="noopener noreferrer" href="https://jimeng.jianying.com/ai-tool/home">打开即梦</a></div>
-        <p class="panel-sub" id="shotGuide"></p>
-        <details><summary>本机直连 · Blender 与即梦</summary>
-          <p class="panel-sub">在安装 Blender 的电脑上双击「启动工作台连接.cmd」，保持窗口开启，再点「检测连接」。如浏览器询问，请允许此网站访问本地网络。检测不消耗积分。首次使用需单独授权即梦。生成使用固定示例分镜和首尾帧，消耗个人即梦积分，成片在即梦资产中查看。</p>
+        <p class="panel-sub" id="shotGuide">也可下载首帧，打开即梦，选择图生视频并上传首帧，粘贴提示词。</p>
+        <details open><summary>本机直连 · Blender 与即梦</summary>
+          <p class="panel-sub">首次使用请在项目电脑双击「授权即梦并连接.cmd」，以后双击「启动工作台连接.cmd」，保持窗口开启，再点「检测连接」。如浏览器询问，请允许此网站访问本地网络。检测不消耗积分。确认生成后，只将预览的首帧和提示词发给即梦，消耗个人即梦积分。成片在即梦资产中查看。</p>
           <div class="twin-row">
             <button class="btn btn-secondary" data-local="health">检测连接</button>
-            <button class="btn btn-secondary" data-local="blender">打开 Blender</button>
+            <button class="btn btn-secondary" data-local="blender">打开 Blender 示例</button>
             <button class="btn btn-secondary" data-local="login">授权即梦</button>
-            <button class="btn btn-primary" id="makeClip" data-local="generate">生成示例 · 5 秒</button>
+            <button class="btn btn-primary" id="makeClip" data-local="photo" disabled>用所选照片生成 · 5 秒</button>
           </div>
         </details>
         <p id="shotStatus" class="panel-sub" role="status"></p>
@@ -740,6 +747,6 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./app.js?v=twin2"></script>
+<script src="./app.js?v=twin3"></script>
 </body>
 </html>

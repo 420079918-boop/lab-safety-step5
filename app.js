@@ -3,6 +3,7 @@
   const statusEl=$('status'), errorEl=$('error'), resultEl=$('result'), rawEl=$('raw');
   const runBtn=$('run'), filesInput=$('files'), replaceInput=$('replaceFiles'), depthSel=$('depth');
   const dropZone=$('drop'), dropText=$('dropText'), thumbsEl=$('thumbs');
+  let frameSource="",frameReady=false,localBusy=false;
   let images=[], controller=null, lastResult=null;
   let imageSeq=0, dragIndex=null, replaceIndex=null;
 
@@ -547,7 +548,7 @@
       });
       $('chemList').value='';
       bottleHashes=null;
-      await addFiles(files);
+      await addFiles(files,true);
       if(version!==listVersion)return;
       if(images.length!==4||images.some(item=>item.status!=='ready'||!files.includes(item.file)))throw Error();
       await applyBottleList(demo,version);
@@ -648,7 +649,7 @@
       card.addEventListener('dragend',function(){dragIndex=null;renderThumbs();});
       thumbsEl.appendChild(card);
     });
-    updateDropText();updateRunState();updateViews();
+    updateDropText();updateRunState();updateViews();syncFrame();
   }
 
   function moveImage(from,to){
@@ -683,7 +684,7 @@
     renderThumbs();
   }
 
-  function addFiles(fileList){
+  function addFiles(fileList,demo=false){
     if(controller)return;
     showError('');const files=Array.from(fileList||[]).filter(function(f){return f&&f.size>=0;});
     if(!files.length){showError('没有找到可添加的图片文件。');return;}
@@ -702,7 +703,7 @@
     if(files.length>slots&&accepted.length===slots)notes.push('整图和框选共用 4 个视图，超出部分未添加');
     if(notes.length)showError(notes.join('；')+'。');
     if(!accepted.length){updateRunState();return;}
-    const newItems=accepted.map(function(file){return {id:++imageSeq,name:file.name||'粘贴图片',file:file,dataUrl:'',status:'loading',error:'',loadToken:0};});
+    const newItems=accepted.map(function(file){return {demo,id:++imageSeq,name:file.name||'粘贴图片',file:file,dataUrl:'',status:'loading',error:'',loadToken:0};});
     invalidateResult();images.push.apply(images,newItems);renderThumbs();return Promise.all(newItems.map(loadItem));
   }
 
@@ -943,26 +944,76 @@
     }
   });
 
+  function enableClip(){
+    $('makeClip').disabled=localBusy||images.some(x=>x.status==='loading')||!frameReady||!$('shotText').value.trim();
+  }
+  async function syncFrame(){
+    const select=$('clipImage'),selected=select.value;
+    const ready=images.filter(x=>!x.demo&&x.status!=='error');
+    select.replaceChildren(...ready.map(x=>new Option('图 '+(images.indexOf(x)+1)+' · '+x.name,x.id)));
+    if(!ready.length)select.add(new Option('尚未选择照片',''));
+    if(ready.some(x=>String(x.id)===selected))select.value=selected;
+    select.disabled=ready.length<2||localBusy;
+    $('clipUpload').disabled=!!controller||localBusy||freeSlots()<=0;
+    const item=ready.find(x=>String(x.id)===select.value);
+    const source=item?.status==='ready'?item.dataUrl:'';
+    if(source&&source===frameSource){enableClip();return;}
+    frameSource=source;frameReady=false;enableClip();
+    const preview=$('clipPreview'),link=$('firstShot'),info=$('clipInfo');
+    preview.hidden=link.hidden=true;
+    preview.removeAttribute('src');link.removeAttribute('href');
+    info.textContent=source||item?'正在准备首帧…':images.some(x=>x.demo)?'示例图不用于生成。请先移除示例图，再上传现场照片。':'请添加现场照片，或使用工作台已上传的图片。';
+    if(!source)return;
+    try{
+      const img=new Image();img.src=source;await img.decode();
+      if(source!==frameSource)return;
+      const canvas=document.createElement('canvas');
+      const scale=Math.min(1,2048/Math.max(img.naturalWidth,img.naturalHeight));
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+      canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const jpeg=canvas.toDataURL('image/jpeg',0.93);
+      if(!jpeg.startsWith('data:image/jpeg;base64,')||jpeg.length>8000000)throw Error();
+      preview.src=link.href=jpeg;
+      preview.hidden=link.hidden=false;
+      info.textContent='视频首帧 · '+canvas.width+' × '+canvas.height+' · 请核对画面及敏感信息。';
+      frameReady=true;enableClip();
+    }catch{
+      if(source===frameSource)info.textContent='首帧处理失败，请重新选择照片。';
+    }
+  }
   function updateShot(){
     const picker=$('shot');
     picker.querySelector('[value="report"]').disabled=!lastResult;
-    if(!lastResult&&picker.value==='report')picker.value='risk';
-    const fromReport=picker.value==='report';
-    const restore=picker.value==='restore';
-    $('firstShot').hidden=$('lastShot').hidden=$('makeClip').hidden=fromReport;
-    $('firstShot').href=restore?'./twin/risk.png':'./twin/start.png';
-    $('lastShot').href=restore?'./twin/start.png':'./twin/risk.png';
-    $('shotStatus').textContent='';
-    $('shotGuide').textContent=fromReport?'核对提示词后复制到即梦，按需在即梦选择现场参考图。':'在即梦选择视频生成，上传首尾帧，粘贴提示词。完成分析后还可选择当前报告。';
-    if(fromReport){
-      const findings=lastResult.findings.filter(f=>f.status==='风险提示'||f.status==='待人工核验');
-      const facts=findings.map(f=>[f.category,f.status,f.evidence].join(' · ')).join('。');
-      $('shotText').value='制作实验室巡查短片。按参考图保留设备布局，先展示全景，再依次特写需复查区域。待核验项仅展示细节，避免虚构事故。'+(facts||'展示实验台、通道与设施，提示现场复查。');
-    }else{
-      const motion=restore?'回到通道线外':'进入两条黄色通道线之间';
-      $('shotText').value='固定斜俯拍机位，浅色椅子沿地面平移'+motion+'后停住。其他设备、桌面和边界保持原位。无人物、无字幕。';
-    }
+    if(!lastResult)picker.value='photo';
+    const report=picker.value==='report';
+    const facts=report?lastResult.findings.filter(f=>['风险提示','待人工核验'].includes(f.status))
+      .map(f=>[f.category,f.status,f.evidence].join(' · ')).join('。'):'';
+    $('shotText').value=('以首帧照片为准，保持实验室布局、设备和物品位置不变，镜头平稳缓慢推进。不要新增人物、物品或事故。'+
+      (report?'只聚焦本图可见且与以下巡查记录一致的细节，忽略其他照片的内容，待核验项不作定论。'+facts:'突出现场可见的实验设施和环境细节。')).slice(0,1000);
+    enableClip();
   }
+  $('clipUpload').onclick=()=>{
+    const input=document.createElement('input');
+    input.type='file';input.accept=filesInput.accept;
+    input.onchange=async()=>{
+      const file=input.files[0];
+      if(!file)return;
+      const adding=addFiles([file]);
+      const pending=images.find(x=>x.file===file);
+      if(pending){$('clipImage').value=pending.id;syncFrame();}
+      await adding;
+      const item=images.find(x=>x.file===file&&x.status==='ready');
+      if(!item){$('shotStatus').textContent='添加失败，请检查工作台剩余空间及图片格式（JPG、PNG、WebP，每张最多 20 MB）。';return;}
+      $('clipImage').value=item.id;
+      $('clipImage').onchange();
+    };
+    input.click();
+  };
+  $('clipImage').onchange=()=>{syncFrame();updateShot();$('shotStatus').textContent='';};
+  $('shotText').oninput=enableClip;
   $('shot').onchange=updateShot;
   $('copyShot').onclick=async()=>{
     try{
@@ -994,30 +1045,57 @@
   const localButtons=document.querySelectorAll('#twin [data-local]');
   for(const button of localButtons){
     button.onclick=async()=>{
-      const action=button.dataset.local==='generate'?$('shot').value:button.dataset.local;
-      if(action==='report')return;
+      const action=button.dataset.local;
+      const photo=action==='photo';
+      if(localBusy||photo&&(!frameReady||!$('shotText').value.trim()))return;
+      const source=frameSource,prompt=$('shotText').value.trim();
+      const body=photo?JSON.stringify({image:$('clipPreview').src,prompt}):undefined;
+      if(photo&&!confirm('将预览中的一张照片和当前提示词发送给即梦生成 5 秒视频，消耗个人即梦积分。确认继续？'))return;
+      localBusy=true;
+      $('clipImage').disabled=$('clipUpload').disabled=$('shotText').disabled=$('shot').disabled=true;
       for(const item of localButtons)item.disabled=true;
       const checking=action==='health';
+      let sent=false;
       $('shotStatus').textContent=checking?'正在检测本机服务，请留意浏览器的本地网络权限提示。':'请在项目电脑上确认操作。';
       try{
-        const response=await fetch('http://127.0.0.1:18763/'+action,{
-          method:'POST',headers:{'X-Twin':'1'},credentials:'omit',redirect:'error',signal:AbortSignal.timeout(checking?15000:150000)
-        });
-        if(!response.ok)throw new Error('Local connection failed');
-        const {message}=await response.json();
-        if(!message)throw new Error('Missing reply');
-        $('shotStatus').textContent=message+(checking?' 可打开 Blender 或单独授权即梦。':'');
+        const request=async(route,data)=>{
+          const response=await fetch('http://127.0.0.1:18763/'+route,{
+            method:'POST',body:data,headers:{'X-Twin':'1'},credentials:'omit',redirect:'error',
+            signal:AbortSignal.timeout(route==='health'?15000:150000)
+          });
+          if(!response.ok)throw new Error('Local connection failed');
+          const result=await response.json();
+          if(!result.message)throw new Error('Missing reply');
+          return result;
+        };
+        if(photo||checking){
+          const health=await request('health');
+          if(!health.photoVideo){
+            $('shotStatus').textContent='请关闭旧版连接窗口，重新双击「启动工作台连接.cmd」以启用现场照片生成。';
+            return;
+          }
+          if(checking){$('shotStatus').textContent=health.message+' 支持现场照片生成，即梦授权需单独确认。';return;}
+        }
+        if(photo&&(!frameReady||source!==frameSource||prompt!==$('shotText').value.trim()||images.some(x=>x.status==='loading'))){
+          $('shotStatus').textContent='照片或提示词已变更，本次未发送。请重新确认。';
+          return;
+        }
+        sent=true;
+        $('shotStatus').textContent=(await request(action,body)).message;
       }catch{
         const denied=await navigator.permissions?.query({name:'loopback-network'}).then(p=>p.state==='denied').catch(()=>false);
-        $('shotStatus').textContent=(button.dataset.local==='generate'?'生成状态未知，请先查看即梦任务，避免重复扣费。':'')+
+        $('shotStatus').textContent=(photo?(sent?'生成状态未知，请先查看即梦任务，避免重复扣费。':'尚未发送照片。'):'')+
           (denied?'浏览器已禁止访问本机。请从地址栏左侧的网站设置允许本地网络或回环网络访问，刷新后再点「检测连接」。':
           '未收到本机回复。请确认「启动工作台连接.cmd」窗口仍在运行，并允许此网站访问本地网络。若使用内置浏览器，请用本机 Edge 或 Chrome 打开网站再点「检测连接」。');
       }finally{
+        localBusy=false;
+        $('shotText').disabled=$('shot').disabled=false;
         for(const item of localButtons)item.disabled=false;
+        syncFrame();enableClip();
       }
     };
   }
-  updateShot();
+  updateShot();syncFrame();
   updateDepthNotice();updateRunState();
   deviceStore('get').then(record=>{
     if(!record||token||savedDevice)return;
