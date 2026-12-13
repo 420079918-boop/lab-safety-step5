@@ -334,7 +334,7 @@
 
   const vision=window.LabVision;
   const CATEGORIES=vision.categories;
-  const controls=[plan,...picks,depthSel,$('scope'),...vision.fields.map($)];
+  const controls=[plan,...picks,depthSel,$('chemFocus'),$('chemList'),$('clearChemList'),$('scope'),...vision.fields.map($)];
   let generation=0, lastRun=null;
   const reports=new Map();
   async function reportKey(items,model,depth,scope,conditions){
@@ -471,7 +471,69 @@
     lastResult=null;lastRun=null;rawEl.textContent='';rawEl.style.display='none';$('download').disabled=true;renderEmpty();
   }
 
+  let bottleHashes=null, listVersion=0;
+  const matched=()=>images.flatMap((item,i)=>bottleHashes?.has(item.bottleHash)?[i+1]:[]);
+  function screeningNote(){
+    const hit=matched();
+    $('chemStatus').textContent=bottleHashes?(hit.length?'本机筛查建议复查图 '+hit.join('、')+' 的瓶签和瓶口。仅作线索。':'当前图片未匹配。仍须核对现场。'):'';
+  }
+  function forgetList(){
+    listVersion++;bottleHashes=null;$('chemList').value='';screeningNote();resetReport();
+  }
+  $('clearChemList').onclick=forgetList;
+  $('chemList').addEventListener('change',async()=>{
+    const file=$('chemList').files[0];if(!file)return;
+    const version=++listVersion;bottleHashes=null;screeningNote();resetReport();
+    try{
+      if(file.size>2000000||!crypto.subtle||!images.length||images.some(x=>x.status!=='ready'))throw Error();
+      const list=JSON.parse(await file.text());
+      if(list.format!=='lab-bottle-1'||!Array.isArray(list.hits)||!list.hits.every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h)))throw Error();
+      const batch=[...images];
+      await Promise.all(batch.map(async item=>{
+        const hash=await crypto.subtle.digest('SHA-256',await (item.original||item.file).arrayBuffer());
+        item.bottleHash=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+      }));
+      if(version!==listVersion)return;
+      if(controller||batch.length!==images.length||batch.some(item=>!images.includes(item)))throw Error();
+      bottleHashes=new Set(list.hits);screeningNote();resetReport();
+    }catch{
+      if(version===listVersion){$('chemList').value='';$('chemStatus').textContent='请先添加原图，等图片读取完成后导入本机生成的清单。';}
+    }
+  });
+  function chemistryTarget(){
+    const hits=matched();
+    if(!$('chemFocus').checked&&!hits.length)return '';
+    const which=hits.length?'优先图'+hits.join('、'):'全部图片';
+    return which+'，逐瓶核对瓶签原文和盖体。对照整图与局部的字母大小写、数字及下标，有歧义只记可读片段并待核验。区分独立盖体与裸露瓶口，留意漏斗或管线周围空隙、试剂瓶叠放及标签破损。普通烧杯敞口不单独报警。';
+  }
+  async function turnPhoto(item){
+    if(controller||item.status!=='ready')return;
+    item.original ||= item.file;
+    const turns=((item.turns||0)+1)%4;
+    const source=URL.createObjectURL(item.original);
+    item.status='loading';resetReport();renderThumbs();
+    try{
+      const img=new Image();img.src=source;await img.decode();
+      const canvas=document.createElement('canvas'),scale=Math.min(1,4096/Math.max(img.width,img.height));
+      const w=Math.round(img.width*scale),h=Math.round(img.height*scale);
+      canvas.width=turns%2?h:w;canvas.height=turns%2?w:h;
+      const ctx=canvas.getContext('2d');ctx.translate(canvas.width/2,canvas.height/2);
+      ctx.rotate(turns*Math.PI/2);ctx.drawImage(img,-w/2,-h/2,w,h);
+      const blob=turns?await new Promise(done=>canvas.toBlob(done,'image/png')):item.original;
+      if(!images.includes(item))return;
+      if(!blob)throw Error();
+      if(item.region){
+        const [x,y,rw,rh]=item.region;
+        item.region=[Math.max(0,1-y-rh),x,rh,rw];
+      }
+      item.turns=turns;item.digest=null;item.file=blob;
+      await loadItem(item);
+    }catch{
+      if(images.includes(item)){item.status='ready';renderThumbs();showError('旋转失败，请选择较小的图片。');}
+    }finally{URL.revokeObjectURL(source);}
+  }
   function renderThumbs(){
+    screeningNote();
     thumbsEl.innerHTML='';
     images.forEach(function(item,index){
       const card=document.createElement('div');
@@ -500,6 +562,9 @@
         focus.textContent=item.region?'已框选 · 调整区域':'框选重点区域';
         focus.setAttribute('aria-label','图 '+(index+1)+' '+focus.textContent);
         focus.onclick=()=>openRegion(item,index);info.appendChild(focus);
+        const turn=document.createElement('button');turn.type='button';turn.className='detail-btn turn-photo';
+        turn.textContent='↻ 右转 90°';turn.disabled=!!controller;
+        turn.setAttribute('aria-label','图 '+(index+1)+' 向右旋转90度');turn.onclick=()=>turnPhoto(item);info.appendChild(turn);
       }
       const actions=document.createElement('div');actions.className='thumb-actions';const disabled=!!controller;
       const left=document.createElement('button');left.type='button';left.textContent='←';left.title='前移';left.disabled=disabled||index===0;
@@ -636,7 +701,7 @@
     if(controller){controller.abort();generation++;controller=null;runBtn.innerHTML=runLabel;}
     images.forEach(releaseItem);lastRun=null;reports.clear();
     filesInput.value='';replaceInput.value='';images=[];dragIndex=null;replaceIndex=null;renderThumbs();
-    $('scope').value='';['ppe','chem','fire','elec','block','waste'].forEach(function(id){$(id).selectedIndex=0;});
+    forgetList();$('chemFocus').checked=false;$('scope').value='';['ppe','chem','fire','elec','block','waste'].forEach(function(id){$(id).selectedIndex=0;});
     lastResult=null;rawEl.textContent='';rawEl.style.display='none';
     renderEmpty();
     $('download').disabled=true;showError('');setStatus('已清空。');updateRunState();
@@ -755,7 +820,9 @@
     const id=++generation, started=performance.now(), depth=depthSel.value;
     const conditions=vision.fields.map(key=>$(key).value);
     const review=true;
-    const requested=regions(),views=vision.viewsFor(images,depth,review,requested),scope=$('scope').value.trim();
+    const requested=regions(),views=vision.viewsFor(images,depth,review,requested);
+    const special=chemistryTarget(),scope=[$('scope').value.trim(),special].filter(Boolean).join('。');
+    if(scope.length>240){showError('专项复查需要保留关注点空间，请将手填内容缩短至 '+(239-special.length)+' 字以内。');return;}
     const signal=(controller=new AbortController()).signal;
     let phase='正在准备图片', timedOut=false;
     const seconds=()=>((performance.now()-started)/1000).toFixed(1);
@@ -801,6 +868,7 @@
       }
       lastRun={model,depth:depthSel.selectedOptions[0].textContent,time:new Date().toLocaleString('zh-CN'),duration:seconds()};
       lastRun.coverage=images.length+' 张整图'+views.filter(v=>v.region).map(v=>' · 图 '+v.image+(v.manual?' 框选区域':' '+v.label)).join('');
+      if(special)lastRun.coverage+=' · 化学品专项复查'+(matched().length?'（本机建议图 '+matched().join('、')+'，需人工确认）':'');
       presentReport(data.report,lastRun);
       if(key){
         reports.set(key,{data:data.report,run:lastRun,at:Date.now()});

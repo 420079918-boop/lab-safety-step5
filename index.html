@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.13-alerts2" />
+<meta name="version" content="2026.12.13-chem3" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
@@ -10,7 +10,7 @@
 <meta name="referrer" content="no-referrer" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
 <link rel="icon" href="data:," />
-<script src="./vision.js?v=alerts2"></script>
+<script src="./vision.js?v=chem3"></script>
 <style>
   :root{
     --navy:#0f172a;--title:#1e3a8a;--blue:#2563eb;--blue-2:#1d4ed8;--cyan:#06b6d4;
@@ -599,6 +599,18 @@
         <textarea maxlength="240" id="scope" placeholder="例如：只判断中央操作台，忽略背景货架。"></textarea>
       </div>
 
+        <div style="padding:0 12px 12px;border:1px solid #cbdcf4;border-radius:10px;margin-top:12px">
+          <label class="custom-check" style="font-size:14px;color:#174fa5"><input type="checkbox" id="chemFocus" /> 化学品专项复查</label>
+          <p class="panel-sub">逐瓶核对标签和封盖。横向瓶签可先旋转照片，再框选标签和瓶口。同一次分析完成。</p>
+          <details style="margin-top:8px;font-size:13px">
+            <summary style="cursor:pointer">导入本机容器筛查清单（可选）</summary>
+            <p class="panel-sub">添加原图后，选择本机筛查工具生成的 JSON 清单。仅在此设备匹配，命中图片优先核验。未命中仍执行常规巡查。</p>
+            <input type="file" id="chemList" style="max-width:100%;margin:8px 0" accept=".json" aria-label="容器复查清单">
+            <button type="button" id="clearChemList" class="btn btn-secondary">移除清单</button>
+          </details>
+          <p id="chemStatus" class="panel-sub" role="status"></p>
+        </div>
+
       <div class="section-label">现场条件</div>
       <p class="conditions-note">「未补充」表示模型只能依据图片判断；选择具体值代表用户补充信息，结果中会单独标注证据来源。</p>
       <div class="conditions">
@@ -672,6 +684,6 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./app.js?v=alerts2"></script>
+<script src="./app.js?v=chem3"></script>
 </body>
 </html>
