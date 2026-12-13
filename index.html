@@ -2,13 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.14-twin4" />
+<meta name="version" content="2026.12.14-twin5" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
 <title>实验室安全分析工作台 · 组内与个人 API</title>
 <meta name="referrer" content="no-referrer" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https:; media-src 'self' https:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
 <link rel="icon" href="data:," />
 <script src="./vision.js?v=chem3"></script>
 <style>
@@ -696,6 +696,17 @@
           <select id="shot"><option value="photo">现场巡查</option><option value="report" disabled>结合当前分析报告</option></select>
         </div>
         <textarea id="shotText" maxlength="1000" aria-label="视频提示词"></textarea>
+        <div id="arkPanel" hidden>
+          <p class="panel-sub">管理员专用 · 方舟 Seedance 2.0 Fast · 720p · 5 秒。发送预览图和提示词，按方舟 API 计费，每次提交占用个人额度 1 次。请先遮挡人脸和敏感信息。</p>
+          <div class="twin-row">
+            <button type="button" class="btn btn-primary" id="arkCreate" disabled>直接生成视频 · 5 秒</button>
+            <button type="button" class="btn btn-secondary" id="arkCheck" hidden>刷新进度</button>
+          </div>
+          <p class="panel-sub" id="arkStatus" role="status"></p>
+          <video id="arkMovie" hidden controls playsinline preload="none" aria-label="方舟生成的现场视频"></video>
+          <a id="arkLink" hidden target="_blank" rel="noopener noreferrer">打开成片并保存</a>
+        </div>
+        <details id="webChoice" open><summary>使用即梦网页和个人积分</summary>
         <div class="twin-row">
           <button type="button" class="btn btn-primary" id="makeClip" disabled>保存首帧并前往即梦</button>
           <button type="button" class="btn btn-secondary" id="copyShot">复制提示词</button>
@@ -703,6 +714,7 @@
         </div>
         <p class="panel-sub" id="shotGuide">点击后下载所选首帧并复制提示词。在即梦选择「首尾帧」，上传刚下载的照片，粘贴提示词，核对积分后点击生成。照片不会自动上传。</p>
         <p id="shotStatus" class="panel-sub" role="status"></p>
+        </details>
       </div>
     </div>
   </section>
@@ -741,6 +753,6 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./app.js?v=twin4"></script>
+<script src="./app.js?v=twin5"></script>
 </body>
 </html>

@@ -3,6 +3,7 @@
   const statusEl=$('status'), errorEl=$('error'), resultEl=$('result'), rawEl=$('raw');
   const runBtn=$('run'), filesInput=$('files'), replaceInput=$('replaceFiles'), depthSel=$('depth');
   const dropZone=$('drop'), dropText=$('dropText'), thumbsEl=$('thumbs');
+  let arkTask=null,arkBusy=false,arkTimer,arkVersion=0;
   let frameSource="",frameReady=false;
   let images=[], controller=null, lastResult=null;
   let imageSeq=0, dragIndex=null, replaceIndex=null;
@@ -77,7 +78,7 @@
   }
   function switchMode(usePersonal){
     if(controller||testing||verifying||personal===usePersonal)return;
-    personal=usePersonal;$('openAdmin').hidden=personal||!isAdmin;
+    personal=usePersonal;syncArk();$('openAdmin').hidden=personal||!isAdmin;
     modes.forEach((button,i)=>button.setAttribute('aria-pressed',String(personal===(i===1))));
     $('groupPanel').hidden=$('groupNote').hidden=personal;
     $('personalPanel').hidden=$('personalModel').hidden=!personal;
@@ -219,7 +220,7 @@
     window.scrollTo({top:0,behavior:'instant'});
   }
   function signOut(){
-    token='';verified=false;isAdmin=false;reports.clear();
+    token='';verified=false;isAdmin=false;reports.clear();resetArk();
     endpoint.value=modelId.value=apiKey.value='';jsonMode.checked=true;testMessage();
     $('adminPanel').close();$('adminStatus').textContent='';$('adminCap').value='';
     $('users').replaceChildren();$('openAdmin').hidden=$('profile').hidden=true;$('signIn').hidden=false;
@@ -270,7 +271,7 @@
     $('users').scrollTop=offset;
   }
   async function refresh(){
-    const u=await request('me');isAdmin=u.admin;verified=u.allowed;
+    const u=await request('me');isAdmin=u.admin;verified=u.allowed;syncArk();
     $('profile').hidden=false;$('signIn').hidden=true;$('openAdmin').hidden=!isAdmin;
     $('identity').textContent=u.name+' · '+(isAdmin?'管理员':verified?'已授权':'等待管理员授权');
     $('quota').textContent='';
@@ -946,6 +947,7 @@
 
   function enableClip(){
     $('makeClip').disabled=images.some(x=>x.status==='loading')||!frameReady||!$('shotText').value.trim();
+    $('arkCreate').disabled=$('makeClip').disabled||arkBusy||!!arkTask||!isAdmin||!verified||personal;
   }
   async function syncFrame(){
     const select=$('clipImage'),selected=select.value;
@@ -1044,6 +1046,84 @@
       }[frame];
     };
   }
+  function resetArk(){
+    ++arkVersion;clearTimeout(arkTimer);arkTask=null;arkBusy=false;
+    $('arkPanel').hidden=true;$('webChoice').open=true;
+    $('arkCheck').hidden=true;$('arkStatus').textContent='';
+    $('arkMovie').hidden=$('arkLink').hidden=true;
+    $('arkMovie').removeAttribute('src');$('arkMovie').load();$('arkLink').removeAttribute('href');
+  }
+  function syncArk(){
+    const show=!!token&&isAdmin&&verified&&!personal;
+    $('arkPanel').hidden=!show;$('webChoice').open=!show;
+    if(!show){clearTimeout(arkTimer);$('arkMovie').pause();return;}
+    if(!arkTask&&!arkBusy){
+      try{arkTask=JSON.parse(sessionStorage.getItem('labVideoTask'));}catch{}
+    }
+    enableClip();
+    if(arkTask&&!arkBusy)pollArk();
+  }
+  function rememberArk(task){
+    arkTask=task;
+    try{
+      if(task)sessionStorage.setItem('labVideoTask',JSON.stringify(task));
+      else sessionStorage.removeItem('labVideoTask');
+    }catch{}
+  }
+  async function pollArk(){
+    if(!arkTask||arkBusy||$('arkPanel').hidden)return;
+    clearTimeout(arkTimer);
+    const version=arkVersion,task=arkTask;
+    arkBusy=true;$('arkCheck').disabled=true;enableClip();
+    try{
+      const result=await request('video-status',task);
+      if(version!==arkVersion)return;
+      if(result.status==='queued'||result.status==='running'){
+        $('arkStatus').textContent=(result.status==='queued'?'正在排队':'正在生成')+' · '+task.id+' · 自动更新进度';
+        if(!$('arkPanel').hidden)arkTimer=setTimeout(pollArk,12000);
+      }else{
+        if(result.status==='succeeded'&&result.url?.startsWith('https://')){
+          $('arkMovie').src=$('arkLink').href=result.url;
+          $('arkMovie').hidden=$('arkLink').hidden=false;
+          $('arkStatus').textContent='视频已生成，请及时保存。方舟提供的链接有时效。';
+        }else{
+          $('arkStatus').textContent='任务未完成（'+result.status+'），请在方舟控制台核对任务 '+task.id+'。';
+        }
+        rememberArk(null);
+      }
+    }catch(e){
+      if(version===arkVersion){
+        $('arkStatus').textContent=e.message+' 任务 '+task.id;
+        if(/任务凭据无效|任务不存在或已过期/.test(e.message))rememberArk(null);
+      }
+    }finally{
+      if(version===arkVersion){
+        arkBusy=false;$('arkCheck').disabled=false;$('arkCheck').hidden=!arkTask;enableClip();
+      }
+    }
+  }
+  $('arkCheck').onclick=pollArk;
+  $('arkCreate').onclick=async()=>{
+    enableClip();
+    if($('arkCreate').disabled)return;
+    const data={image:$('clipPreview').src,prompt:$('shotText').value.trim()};
+    if(!confirm('确认将所选照片和当前提示词发给火山方舟？生成 5 秒视频将产生 API 费用，提交占用个人额度 1 次，失败也可能占用额度。'))return;
+    resetArk();$('arkPanel').hidden=false;$('webChoice').open=false;
+    const version=arkVersion;
+    arkBusy=true;enableClip();$('arkStatus').textContent='正在提交，请勿重复操作。';
+    try{
+      const result=await groupRequest('video',data,AbortSignal.timeout(75000));
+      if(version!==arkVersion)return;
+      if(!result.id||!result.proof)throw Error('未收到任务编号。');
+      rememberArk({id:result.id,proof:result.proof});
+      $('arkStatus').textContent='已提交 · '+result.id;
+      $('arkCheck').hidden=false;$('arkCheck').disabled=false;
+    }catch(e){
+      if(version===arkVersion)$('arkStatus').textContent=(e.name==='TimeoutError'?'请求超时。':e.message)+' 重试前请先核对方舟任务记录。';
+    }finally{
+      if(version===arkVersion){arkBusy=false;enableClip();if(arkTask)pollArk();}
+    }
+  };
   $('makeClip').onclick=async()=>{
     if(!frameReady||$('makeClip').disabled)return;
     const source=frameSource;
