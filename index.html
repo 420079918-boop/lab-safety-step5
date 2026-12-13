@@ -2,13 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.14-twin3" />
+<meta name="version" content="2026.12.14-twin4" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
 <title>实验室安全分析工作台 · 组内与个人 API</title>
 <meta name="referrer" content="no-referrer" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https: http://127.0.0.1:18763; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
 <link rel="icon" href="data:," />
 <script src="./vision.js?v=chem3"></script>
 <style>
@@ -696,18 +696,12 @@
           <select id="shot"><option value="photo">现场巡查</option><option value="report" disabled>结合当前分析报告</option></select>
         </div>
         <textarea id="shotText" maxlength="1000" aria-label="视频提示词"></textarea>
-        <div class="twin-row"><button class="btn btn-secondary" id="copyShot">复制提示词</button>
-        <a class="btn btn-primary" target="_blank" rel="noopener noreferrer" href="https://jimeng.jianying.com/ai-tool/home">打开即梦</a></div>
-        <p class="panel-sub" id="shotGuide">也可下载首帧，打开即梦，选择图生视频并上传首帧，粘贴提示词。</p>
-        <details open><summary>本机直连 · Blender 与即梦</summary>
-          <p class="panel-sub">首次使用请在项目电脑双击「授权即梦并连接.cmd」，以后双击「启动工作台连接.cmd」，保持窗口开启，再点「检测连接」。如浏览器询问，请允许此网站访问本地网络。检测不消耗积分。确认生成后，只将预览的首帧和提示词发给即梦，消耗个人即梦积分。成片在即梦资产中查看。</p>
-          <div class="twin-row">
-            <button class="btn btn-secondary" data-local="health">检测连接</button>
-            <button class="btn btn-secondary" data-local="blender">打开 Blender 示例</button>
-            <button class="btn btn-secondary" data-local="login">授权即梦</button>
-            <button class="btn btn-primary" id="makeClip" data-local="photo" disabled>用所选照片生成 · 5 秒</button>
-          </div>
-        </details>
+        <div class="twin-row">
+          <button type="button" class="btn btn-primary" id="makeClip" disabled>保存首帧并前往即梦</button>
+          <button type="button" class="btn btn-secondary" id="copyShot">复制提示词</button>
+          <a id="dreamWeb" target="_blank" rel="noopener noreferrer" href="https://jimeng.jianying.com/ai-tool/generate/?type=video">直接打开即梦视频页</a>
+        </div>
+        <p class="panel-sub" id="shotGuide">点击后下载所选首帧并复制提示词。在即梦选择「首尾帧」，上传刚下载的照片，粘贴提示词，核对积分后点击生成。照片不会自动上传。</p>
         <p id="shotStatus" class="panel-sub" role="status"></p>
       </div>
     </div>
@@ -747,6 +741,6 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./app.js?v=twin3"></script>
+<script src="./app.js?v=twin4"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
   const statusEl=$('status'), errorEl=$('error'), resultEl=$('result'), rawEl=$('raw');
   const runBtn=$('run'), filesInput=$('files'), replaceInput=$('replaceFiles'), depthSel=$('depth');
   const dropZone=$('drop'), dropText=$('dropText'), thumbsEl=$('thumbs');
-  let frameSource="",frameReady=false,localBusy=false;
+  let frameSource="",frameReady=false;
   let images=[], controller=null, lastResult=null;
   let imageSeq=0, dragIndex=null, replaceIndex=null;
 
@@ -945,7 +945,7 @@
   });
 
   function enableClip(){
-    $('makeClip').disabled=localBusy||images.some(x=>x.status==='loading')||!frameReady||!$('shotText').value.trim();
+    $('makeClip').disabled=images.some(x=>x.status==='loading')||!frameReady||!$('shotText').value.trim();
   }
   async function syncFrame(){
     const select=$('clipImage'),selected=select.value;
@@ -953,12 +953,14 @@
     select.replaceChildren(...ready.map(x=>new Option('图 '+(images.indexOf(x)+1)+' · '+x.name,x.id)));
     if(!ready.length)select.add(new Option('尚未选择照片',''));
     if(ready.some(x=>String(x.id)===selected))select.value=selected;
-    select.disabled=ready.length<2||localBusy;
-    $('clipUpload').disabled=!!controller||localBusy||freeSlots()<=0;
+    select.disabled=ready.length<2;
+    $('clipUpload').disabled=!!controller||freeSlots()<=0;
     const item=ready.find(x=>String(x.id)===select.value);
     const source=item?.status==='ready'?item.dataUrl:'';
     if(source&&source===frameSource){enableClip();return;}
     frameSource=source;frameReady=false;enableClip();
+    $('shotStatus').textContent='';
+    $('firstShot').download='现场首帧.jpg';
     const preview=$('clipPreview'),link=$('firstShot'),info=$('clipInfo');
     preview.hidden=link.hidden=true;
     preview.removeAttribute('src');link.removeAttribute('href');
@@ -1042,59 +1044,26 @@
       }[frame];
     };
   }
-  const localButtons=document.querySelectorAll('#twin [data-local]');
-  for(const button of localButtons){
-    button.onclick=async()=>{
-      const action=button.dataset.local;
-      const photo=action==='photo';
-      if(localBusy||photo&&(!frameReady||!$('shotText').value.trim()))return;
-      const source=frameSource,prompt=$('shotText').value.trim();
-      const body=photo?JSON.stringify({image:$('clipPreview').src,prompt}):undefined;
-      if(photo&&!confirm('将预览中的一张照片和当前提示词发送给即梦生成 5 秒视频，消耗个人即梦积分。确认继续？'))return;
-      localBusy=true;
-      $('clipImage').disabled=$('clipUpload').disabled=$('shotText').disabled=$('shot').disabled=true;
-      for(const item of localButtons)item.disabled=true;
-      const checking=action==='health';
-      let sent=false;
-      $('shotStatus').textContent=checking?'正在检测本机服务，请留意浏览器的本地网络权限提示。':'请在项目电脑上确认操作。';
-      try{
-        const request=async(route,data)=>{
-          const response=await fetch('http://127.0.0.1:18763/'+route,{
-            method:'POST',body:data,headers:{'X-Twin':'1'},credentials:'omit',redirect:'error',
-            signal:AbortSignal.timeout(route==='health'?15000:150000)
-          });
-          if(!response.ok)throw new Error('Local connection failed');
-          const result=await response.json();
-          if(!result.message)throw new Error('Missing reply');
-          return result;
-        };
-        if(photo||checking){
-          const health=await request('health');
-          if(!health.photoVideo){
-            $('shotStatus').textContent='请关闭旧版连接窗口，重新双击「启动工作台连接.cmd」以启用现场照片生成。';
-            return;
-          }
-          if(checking){$('shotStatus').textContent=health.message+' 支持现场照片生成，即梦授权需单独确认。';return;}
-        }
-        if(photo&&(!frameReady||source!==frameSource||prompt!==$('shotText').value.trim()||images.some(x=>x.status==='loading'))){
-          $('shotStatus').textContent='照片或提示词已变更，本次未发送。请重新确认。';
-          return;
-        }
-        sent=true;
-        $('shotStatus').textContent=(await request(action,body)).message;
-      }catch{
-        const denied=await navigator.permissions?.query({name:'loopback-network'}).then(p=>p.state==='denied').catch(()=>false);
-        $('shotStatus').textContent=(photo?(sent?'生成状态未知，请先查看即梦任务，避免重复扣费。':'尚未发送照片。'):'')+
-          (denied?'浏览器已禁止访问本机。请从地址栏左侧的网站设置允许本地网络或回环网络访问，刷新后再点「检测连接」。':
-          '未收到本机回复。请确认「启动工作台连接.cmd」窗口仍在运行，并允许此网站访问本地网络。若使用内置浏览器，请用本机 Edge 或 Chrome 打开网站再点「检测连接」。');
-      }finally{
-        localBusy=false;
-        $('shotText').disabled=$('shot').disabled=false;
-        for(const item of localButtons)item.disabled=false;
-        syncFrame();enableClip();
-      }
-    };
-  }
+  $('makeClip').onclick=async()=>{
+    if(!frameReady||$('makeClip').disabled)return;
+    const source=frameSource;
+    const prompt=$('shotText').value.trim();
+    const file=$('firstShot');
+    const name='现场首帧-'+Date.now()+'.jpg';
+    file.download=name;
+    file.click();
+    let copying;
+    try{copying=navigator.clipboard?.writeText(prompt);}catch{}
+    $('dreamWeb').click();
+    let copied=false;
+    if(copying){
+      try{await copying;copied=true;}catch{}
+    }
+    if(source!==frameSource)return;
+    $('shotStatus').textContent='请在下载记录中查找 '+name+'。'+
+      (copied?'提示词已复制。':'浏览器未允许自动复制，请手动复制提示词。')+
+      '若没有打开新页面，请点「直接打开即梦视频页」。';
+  };
   updateShot();syncFrame();
   updateDepthNotice();updateRunState();
   deviceStore('get').then(record=>{
