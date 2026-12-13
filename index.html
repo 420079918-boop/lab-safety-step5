@@ -2,13 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.14-demo1" />
+<meta name="version" content="2026.12.14-twin1" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
 <title>实验室安全分析工作台 · 组内与个人 API</title>
 <meta name="referrer" content="no-referrer" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https: http://127.0.0.1:18763; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
 <link rel="icon" href="data:," />
 <script src="./vision.js?v=chem3"></script>
 <style>
@@ -382,6 +382,19 @@
   #forgetDevice{border:0;background:none;color:#1d4ed8;cursor:pointer;font-size:14px}
   #adminPanel .limitControls input{width:90px}
   #adminPanel>.limitControls{margin:14px 0 8px}
+  #twin{margin-top:24px;scroll-margin-top:96px}
+  .twin-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px}
+  #twin video,#twin img{width:100%;aspect-ratio:16/9;display:block;border-radius:14px;background:#263448}
+  #twin [hidden]{display:none}
+  #twin textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:112px;font:inherit;font-size:14px;line-height:1.65;padding:10px;border:1px solid #cbd5e1;border-radius:10px}
+  .twin-row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}
+  .twin-row .btn{padding:9px 12px;font-size:14px;text-decoration:none}
+  #twin button[aria-pressed=true]{background:#1643bc;color:white}
+  #twin a{font-size:14px}
+  #twin details{margin:14px 0;font-size:14px}
+  #twin summary{cursor:pointer;font-weight:650}
+  #twin select{padding:7px;border-radius:8px;border:1px solid #cbd5e1}
+  @media(max-width:900px){.twin-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body class="entry">
@@ -395,6 +408,7 @@
     <nav class="top-nav" aria-label="页面导航">
       <a href="#analysis">分析工作台</a>
       <a href="#results">结果与报告</a>
+      <a href="#twin">数字孪生</a>
     </nav>
     <span class="status-pill"><i></i>六类风险 · 辅助巡查</span>
   </div>
@@ -651,6 +665,45 @@
       <div class="raw" id="raw"></div>
     </section>
   </div>
+  <section id="twin" class="panel">
+    <div class="panel-head"><span class="step-badge">03</span><div><h2>数字孪生与风险推演</h2>
+      <p class="panel-sub">电子实验室示例 · Blender 模拟座椅占用通道。尺寸为建模假设。</p></div></div>
+    <div class="twin-grid">
+      <div>
+        <video controls playsinline preload="none" poster="./twin/start.png" src="./twin/demo.mp4" aria-label="实验室通道推演演示"></video>
+        <img id="twinFrame" hidden alt="推演关键帧">
+        <div class="twin-row" id="twinSteps">
+          <button class="btn btn-secondary" aria-pressed="true" data-frame="demo">演示视频</button>
+          <button class="btn btn-secondary" data-frame="start">基准</button>
+          <button class="btn btn-secondary" data-frame="risk">占用</button>
+          <button class="btn btn-secondary" data-frame="top">俯视</button>
+          <button class="btn btn-secondary" data-frame="restore">归位</button>
+        </div>
+        <p id="twinWidth" role="status">通道净宽　1.40 米 → 0.87 米 → 1.40 米</p>
+        <div class="twin-row"><a href="./twin/lab.blend" download>下载 Blender 工程</a> · <a href="./twin/width.csv" download>推演数据</a> · <a href="./twin/demo.mp4" download>下载视频</a></div>
+      </div>
+      <div>
+        <h3>Seedance 视频创作</h3>
+        <div class="twin-row"><label for="shot">分镜</label>
+          <select id="shot"><option value="risk">椅子移入通道</option><option value="restore">椅子归位</option><option value="report" disabled>当前分析报告</option></select>
+          <a id="firstShot" download="01.png">下载首帧</a><a id="lastShot" download="02.png">下载尾帧</a>
+        </div>
+        <textarea id="shotText" aria-label="即梦网页提示词"></textarea>
+        <div class="twin-row"><button class="btn btn-secondary" id="copyShot">复制提示词</button>
+        <a class="btn btn-primary" target="_blank" rel="noopener noreferrer" href="https://jimeng.jianying.com/ai-tool/home">打开即梦</a></div>
+        <p class="panel-sub" id="shotGuide"></p>
+        <details><summary>本机直连 · Blender 与即梦</summary>
+          <p class="panel-sub">在项目电脑运行「启动工作台连接.cmd」。首次使用需单独授权即梦。生成使用固定示例分镜和首尾帧，消耗个人即梦积分，成片在即梦资产中查看。</p>
+          <div class="twin-row">
+            <button class="btn btn-secondary" data-local="blender">打开 Blender</button>
+            <button class="btn btn-secondary" data-local="login">授权即梦</button>
+            <button class="btn btn-primary" id="makeClip" data-local="generate">生成示例 · 5 秒</button>
+          </div>
+        </details>
+        <p id="shotStatus" class="panel-sub" role="status"></p>
+      </div>
+    </div>
+  </section>
 </main>
 <footer class="site-footer">
   <span class="footer-brand"><i></i>同济大学 · 工科导论 / C 组阶段性交付</span>
@@ -686,6 +739,6 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./app.js?v=demo1"></script>
+<script src="./app.js?v=twin1"></script>
 </body>
 </html>

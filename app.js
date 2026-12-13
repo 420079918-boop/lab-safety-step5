@@ -377,7 +377,7 @@
          f.condition_note?.includes(labelNote))return f;
       return {...f,condition_note:[f.condition_note,labelNote].filter(Boolean).join(' ')};
     })};
-    lastResult=data;lastRun=run;render(data);
+    lastResult=data;lastRun=run;render(data);updateShot();
     rawEl.textContent=JSON.stringify(data,null,2);rawEl.style.display='none';$('download').disabled=false;
   }
   const runLabel=runBtn.innerHTML;
@@ -390,6 +390,7 @@
   function setStatus(t){statusEl.textContent=t;}
   function showError(t){errorEl.textContent=t;errorEl.style.display=t?'block':'none';}
   function renderEmpty(){
+    updateShot();
     resultEl.classList.remove('is-loading');
     resultEl.classList.add('placeholder');
     resultEl.innerHTML='<div class="empty-state"><div class="empty-visual"><span class="ring"></span><span class="ring"></span><span class="ring"></span><span class="core"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.4c0 4.5 3.2 7.7 7.5 9.6 4.3-1.9 7.5-5.1 7.5-9.6V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg></span></div><h3>等待分析素材</h3><p>上传现场图片并开始分析后，六类风险的判断依据与处置建议会显示在这里。</p></div>';
@@ -942,6 +943,74 @@
     }
   });
 
+  function updateShot(){
+    const picker=$('shot');
+    picker.querySelector('[value="report"]').disabled=!lastResult;
+    if(!lastResult&&picker.value==='report')picker.value='risk';
+    const fromReport=picker.value==='report';
+    const restore=picker.value==='restore';
+    $('firstShot').hidden=$('lastShot').hidden=$('makeClip').hidden=fromReport;
+    $('firstShot').href=restore?'./twin/risk.png':'./twin/start.png';
+    $('lastShot').href=restore?'./twin/start.png':'./twin/risk.png';
+    $('shotStatus').textContent='';
+    $('shotGuide').textContent=fromReport?'核对提示词后复制到即梦，按需在即梦选择现场参考图。':'在即梦选择视频生成，上传首尾帧，粘贴提示词。完成分析后还可选择当前报告。';
+    if(fromReport){
+      const findings=lastResult.findings.filter(f=>f.status==='风险提示'||f.status==='待人工核验');
+      const facts=findings.map(f=>[f.category,f.status,f.evidence].join(' · ')).join('。');
+      $('shotText').value='制作实验室巡查短片。按参考图保留设备布局，先展示全景，再依次特写需复查区域。待核验项仅展示细节，避免虚构事故。'+(facts||'展示实验台、通道与设施，提示现场复查。');
+    }else{
+      const motion=restore?'回到通道线外':'进入两条黄色通道线之间';
+      $('shotText').value='固定斜俯拍机位，浅色椅子沿地面平移'+motion+'后停住。其他设备、桌面和边界保持原位。无人物、无字幕。';
+    }
+  }
+  $('shot').onchange=updateShot;
+  $('copyShot').onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText($('shotText').value);
+      $('shotStatus').textContent='提示词已复制。';
+    }catch{
+      $('shotText').select();
+      $('shotStatus').textContent='已选中提示词，请手动复制。';
+    }
+  };
+  const twinVideo=document.querySelector('#twin video');
+  for(const button of document.querySelectorAll('#twinSteps button')){
+    button.onclick=()=>{
+      const frame=button.dataset.frame;
+      twinVideo.pause();
+      twinVideo.hidden=frame!=='demo';
+      $('twinFrame').hidden=frame==='demo';
+      if(frame!=='demo')$('twinFrame').src='./twin/'+(frame==='restore'?'start':frame)+'.png';
+      for(const option of $('twinSteps').children)option.setAttribute('aria-pressed',String(option===button));
+      $('twinWidth').textContent={
+        demo:'通道净宽　1.40 米 → 0.87 米 → 1.40 米',
+        start:'基准净宽 1.40 米，座椅停在通道线外。',
+        risk:'座椅占用 0.53 米，净宽缩小至 0.87 米。',
+        top:'俯视复核 · 按座椅最宽处计算，净宽减少约 38%。',
+        restore:'座椅移回线外，净宽恢复至 1.40 米。'
+      }[frame];
+    };
+  }
+  const localButtons=document.querySelectorAll('#twin [data-local]');
+  for(const button of localButtons){
+    button.onclick=async()=>{
+      const action=button.dataset.local==='generate'?$('shot').value:button.dataset.local;
+      if(action==='report')return;
+      for(const item of localButtons)item.disabled=true;
+      $('shotStatus').textContent='请在项目电脑上确认操作。';
+      try{
+        const response=await fetch('http://127.0.0.1:18763/'+action,{
+          method:'POST',headers:{'X-Twin':'1'},credentials:'omit',redirect:'error',signal:AbortSignal.timeout(150000)
+        });
+        $('shotStatus').textContent=(await response.json()).message;
+      }catch{
+        $('shotStatus').textContent='未收到本机回复。请检查连接程序和浏览器本地网络权限，重试生成前先查看即梦任务。';
+      }finally{
+        for(const item of localButtons)item.disabled=false;
+      }
+    };
+  }
+  updateShot();
   updateDepthNotice();updateRunState();
   deviceStore('get').then(record=>{
     if(!record||token||savedDevice)return;

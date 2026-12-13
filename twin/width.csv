@@ -1,0 +1,4 @@
+﻿scenario,frame,assumed_aisle_m,overlap_m,modeled_clear_width_m
+01_baseline,24,1.4,0,1.4
+02_risk,96,1.4,0.53,0.87
+03_restored,178,1.4,0,1.4
