@@ -128,7 +128,7 @@
       const url=await prepare(view.item,view.manual?'focus':depth,view.region);
       content.push({type:'image_url',image_url:{url,detail:view.manual?'high':profiles[depth].detail}});
     }
-    return [{role:'system',content:review?reviewPrompt:prompt},{role:'user',content}];
+    return [{role:'system',content:(review?reviewPrompt:prompt)+'\n'+checkpoints},{role:'user',content}];
   }
   function sources(raw,views) {
     const result=[];
@@ -183,6 +183,13 @@
     }
     return rows;
   }
+  // 高等学校实验室安全检查项目表 (2026), 7.2, 8.1.1, 9.3.5, 9.7.2
+  // https://sysbc.sdut.edu.cn/_t793/2026/0514/c12686a564125/page.htm
+  const checkpoints=[
+    '逐瓶比对局部和全景。按架层和台面从左至右找例外，区分瓶口内孔、螺纹、旁置瓶盖和已装盖体。写明最可疑瓶的位置和盖体细节。单个编号可对应记录，不能直接定为缺标。核对搁架边沿防坠、气瓶固定和破损玻璃器皿。',
+    '从每个在用插排沿供电线追至上游插座，检查中段、弯折和接头处绝缘、裸芯及串接。依据分别写线缆外皮与供电去向，截断或遮挡就写明。多个插头不等于串接，不能据此推断过载。核对过道线缆保护、配电箱前和洗眼器路径是否受阻。',
+    '分开检查废液桶和普通垃圾桶。查看废液标签、盖体、锐器混入及液面。仅在容量刻度与液面均可读时判定是否超过容量的3/4，不按桶高估算。沿垃圾桶口比较废物顶端与桶沿，区分袋边和溢出物。'
+  ].join('\n');
   function parse(text,views,conditions=[]) {
     let s=String(text||'').trim();
     const start=s.indexOf('{'),end=s.lastIndexOf('}');
@@ -210,7 +217,7 @@
       let level=String(f.level||'无').trim().replace(/风险$/,'');
       let confidence=String(f.confidence||'').trim().replace(/置信度$/,'');
       const evidence=typeof f.evidence==='string'?originalNumbers(f.evidence.trim()):'';
-      const recommendation=typeof f.recommendation==='string'?originalNumbers(f.recommendation.trim()):'';
+      let recommendation=typeof f.recommendation==='string'?originalNumbers(f.recommendation.trim()):'';
       const condition=conditions[categories.indexOf(category)];
       const supplied=condition&&condition!=='未补充';
       const rawBoxes=Array.isArray(f.visibility)?f.visibility:f.sources||f.source;
@@ -239,6 +246,33 @@
       if(!['高','中','低','无'].includes(level)||!['高','中','低'].includes(confidence))throw new Error(category+' 等级或置信度无效');
       if(status==='风险提示'&&level==='无')throw new Error(category+' 风险提示缺少等级');
       let condition_note=supplied?'现场补充：'+condition:sourceNote||String(f.condition_note||f.conditionNote||'').trim();
+      // Never report an active connection on the strength of an empty strip.
+      if(category==='电气安全'&&status==='未观察到'&&visibility==='模型可见'&&
+         evidence.split(/[,，。；;]/).some(part=>
+           /(?:插排|插线板|接线板|排插)(?:接线可见|在用|使用中|(?:上|已)?(?:可见|有|接有|连接|插有|接入|接着|插着|接了)[一二两三四五六七八九十多几0-9个处台]{0,5}(?:插头|设备))/.test(part)&&
+           !/未见|没有|未发现|无插头|未接|未使用|空置|闲置|未插|并未|不在用|疑似|可能/.test(part))){
+        const gaps=[];
+        if(!/(?:电线|电源线|导线|线缆|电缆|接线|外皮|线皮|绝缘|护套|线身|线材)[^，。；]{0,12}(?:完好|完整|无损|正常|无破|未见破|无裸|良好)|未见(?:电线|线缆|电缆|绝缘|外皮)(?:破损|损坏|裸露)/.test(evidence))gaps.push('电源线全段及接头绝缘');
+        if(!/未(?:见|发现)串接|无串接|没有串接|未串接|直(?:接)?(?:连|插|接入)墙|独立供电|未见[^，。；]{0,10}或串接/.test(evidence))gaps.push('插排上游是否串接');
+        if(gaps.length){
+          status='待人工核验';confidence='低';level='无';
+          condition_note=[condition_note,'现有依据未说明'+gaps.join('、')+'。请在安全距离补拍线路全貌，不要触碰带电部件。'].filter(Boolean).join(' ');
+          recommendation='请现场核对'+gaps.join('、')+'。';
+        }
+      }
+      if(visibility==='模型可见'&&status==='未观察到'){
+        const detail=category==='化学品管理'&&/试剂瓶|药品瓶|样品瓶/.test(evidence)&&
+          /(?:瓶盖|盖体|瓶口|瓶塞|瓶颈)[^，。；]{0,6}(?:难辨|遮挡|模糊|不清|未入镜|不可见|无法确认)/.test(evidence)
+          ?'请补拍试剂瓶口与盖体侧面，核对封盖状态。'
+          :category==='废弃物管理'&&/废液(?:桶|瓶|收集容器)/.test(evidence)&&
+            /(?:液位|液面|容量刻度)[^，。；]{0,6}(?:难辨|遮挡|模糊|不清|未入镜|不可见|无法确认)/.test(evidence)
+          ?'请核对废液量与标称容量，确认是否超过容量的 3/4。不要按桶高估算。':'';
+        if(detail){
+          status='待人工核验';confidence='低';level='无';
+          condition_note=[condition_note,detail].filter(Boolean).join(' ');
+          recommendation=detail;
+        }
+      }
       // No observation of the target is different from a clear view of it.
       if(!supplied&&status==='未观察到'&&(
         /(?:未(?:拍到|展示|显示|提供)|无法(?:辨识|看清|判断)|看不清|视野受阻)(?!异常|风险|隐患|破损|故障)/.test(evidence)||
@@ -319,7 +353,7 @@
     const risks=findings.filter(f=>f.status==='风险提示').sort((a,b)=>'高中低'.indexOf(a.level)-'高中低'.indexOf(b.level));
     const pending=findings.filter(f=>f.status==='待人工核验').length;
     const unclear=findings.filter(f=>f.status==='证据不足').length;
-    const summary='风险提示 '+risks.length+' 项，待人工核验 '+pending+' 项，证据不足 '+unclear+' 项。'+(risks.length?'优先检查'+risks.map(f=>f.category).join('、')+'。':'请结合现场情况复核。');
+    const summary='风险提示 '+risks.length+' 项，待人工核验 '+pending+' 项，证据不足 '+unclear+' 项。'+(risks.length?'优先检查'+risks.map(f=>f.category).join('、')+'。':pending?'优先核验'+findings.filter(f=>f.status==='待人工核验').map(f=>f.category).join('、')+'。':'请结合现场情况复核。');
     const overall=risks.length?risks[0].recommendation:(pending||unclear?'请现场核验不确定项，必要时补拍相关区域。':'请继续执行现场安全检查。');
     return {summary,findings,overall,disclaimer};
   }

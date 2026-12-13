@@ -12,7 +12,11 @@
   const review=m=>m==='deepseek-v4-pro'||m.startsWith('review:');
   const raw=m=>m.replace(/^review:/,'');
   const modelList=()=>picks.map(e=>e.value).filter(Boolean);
-  const modelName=m=>names[m]||'百炼 · '+raw(m);
+  function modelName(model){
+    if(names[model])return names[model];
+    const id=raw(model);
+    return id.startsWith('cmd:')?'Command Code · '+id.slice('cmd:'.length):'百炼 · '+id;
+  }
   const modelNames=models=>models.map(modelName).join(' + ');
   function describePlan(){
     const models=modelList(),visionModels=models.filter(m=>!review(m)),judge=models.find(review);
@@ -42,7 +46,7 @@
       picks[0].value=visual[0];picks[1].value=visual[1]||'';picks[2].value=prior.find(review)||'';
       describePlan();
     }else{plan.value='step-5,deepseek-v4-pro';preset();}
-    $('catalogHint').textContent=enabled.length>3?'可选 '+readers.length+' 个识图模型、'+reviews.length+' 个复核模型。可直接调整上方三项。部分百炼模型可能受账户权限、地区或输出格式限制。':'登录并获得授权后可选择更多百炼模型。';
+    $('catalogHint').textContent=enabled.length>3?'可选 '+readers.length+' 个识图选项、'+reviews.length+' 个文字复核选项。通过名称前缀可区分百炼和 Command Code。':'登录并获得授权后可选择更多模型。';
   }
   plan.addEventListener('change',preset);
   for(const el of picks)el.addEventListener('change',describePlan);
