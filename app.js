@@ -3,6 +3,7 @@
   const statusEl=$('status'), errorEl=$('error'), resultEl=$('result'), rawEl=$('raw');
   const runBtn=$('run'), filesInput=$('files'), replaceInput=$('replaceFiles'), depthSel=$('depth');
   const dropZone=$('drop'), dropText=$('dropText'), thumbsEl=$('thumbs');
+  let teamId='default',teamName='',currentUser='',hasArk=false;
   let arkTask=null,arkBusy=false,arkTimer,arkVersion=0;
   let frameSource="",frameReady=false;
   let images=[], controller=null, lastResult=null;
@@ -43,12 +44,17 @@
       const list=i===2?reviews:readers;
       for(const id of [...top.filter(m=>list.includes(m)),...list.filter(m=>!top.includes(m)).sort()])el.add(new Option(modelName(id),id));
     }
-    if(prior.length&&prior.every(m=>enabled.includes(m))){
+    for(const option of plan.options)option.disabled=option.value==='custom'||!option.value.split(',').every(m=>enabled.includes(m));
+    if(prior.length&&prior.every(m=>enabled.includes(m))&&prior.some(m=>!review(m))){
       const visual=prior.filter(m=>!review(m));
       picks[0].value=visual[0];picks[1].value=visual[1]||'';picks[2].value=prior.find(review)||'';
       describePlan();
-    }else{plan.value='step-5,deepseek-v4-pro';preset();}
-    $('catalogHint').textContent=enabled.length>3?'可选 '+readers.length+' 个识图选项、'+reviews.length+' 个文字复核选项。通过名称前缀可区分百炼和 Command Code。':'登录并获得授权后可选择更多模型。';
+    }else{
+      picks[0].value=readers.includes('step-5')?'step-5':picks[0].value;
+      picks[2].value=readers.length&&reviews.includes('deepseek-v4-pro')?'deepseek-v4-pro':'';
+      describePlan();
+    }
+    $('catalogHint').textContent=!readers.length?'本组尚未配置视觉模型，请组主在「小组 API」中配置。':enabled.length>3?'可选 '+readers.length+' 个识图选项、'+reviews.length+' 个文字复核选项。通过名称前缀可区分百炼和 Command Code。':'本组可用 '+readers.length+' 个识图模型。';
   }
   plan.addEventListener('change',preset);
   for(const el of picks)el.addEventListener('change',describePlan);
@@ -147,19 +153,30 @@
   function quota(result){
     $('quota').textContent='今日个人剩余 '+result.personalRemaining+' / '+result.personalLimit+' 次，已用 '+result.personalUsed+' 次。北京时间零点重置。';
   }
-  async function groupRequest(path,data,signal){
+  async function groupRequest(path,data,signal,files=[]){
+    const session=token,originTeam=teamId;
+    const payload=JSON.stringify({team:teamId,...data,token});
+    const body=files.length?new FormData():payload;
+    if(files.length){
+      body.append('payload',payload);
+      files.forEach((file,i)=>body.append('photo',file,'photo-'+i));
+    }
     let response;
     try{response=await fetch(backend+'/api/'+path,{method:'POST',redirect:'error',cache:'no-store',credentials:'omit',signal,
-      headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,token})});}
+      headers:files.length?{}:{'Content-Type':'application/json'},body});}
     catch(e){if(signal.aborted)throw e;throw Error('无法连接组内服务，请检查网络后重试。');}
+    if(session!==token||originTeam!==teamId)throw Error('账号或小组已切换。');
+    if(path==='record-photo'&&response.ok)return response.blob();
     const result=await response.json().catch(()=>({}));
+    if(session!==token||originTeam!==teamId)throw Error('账号或小组已切换。');
     if(Number.isInteger(result.remaining))quota(result);
     if(response.status===401){
       if(['challenge','resume','forget'].includes(path)){await clearSaved();throw Error('本机快捷登录已失效，请输入密码重新登录。');}
       signOut();
     }
-    if(response.status===403&&['check','analyze'].includes(path)){
-      verified=false;reports.clear();$('identity').textContent='组内模型未授权';$('quota').textContent='';updateRunState();
+    if(response.status===403&&result.error!=='视频任务凭据无效。'&&['check','analyze','records','record','record-photo','video','video-status'].includes(path)){
+      rememberArk(null);resetArk();panel.reset();$('teamHistory').hidden=true;
+      verified=false;hasArk=false;syncArk();reports.clear();$('identity').textContent='组内模型未授权';$('quota').textContent='';updateRunState();
     }
     if(!response.ok||(['analyze','check'].includes(path)&&!Number.isInteger(result.remaining)))throw Error(result.error||'组内服务未返回有效结果，请稍后再试。');
     return result;
@@ -221,6 +238,7 @@
   }
   function signOut(){
     token='';verified=false;isAdmin=false;reports.clear();resetArk();
+    panel.reset();teamId='default';currentUser=teamName='';hasArk=false;
     endpoint.value=modelId.value=apiKey.value='';jsonMode.checked=true;testMessage();
     $('adminPanel').close();$('adminStatus').textContent='';$('adminCap').value='';
     $('users').replaceChildren();$('openAdmin').hidden=$('profile').hidden=true;$('signIn').hidden=false;
@@ -246,11 +264,11 @@
     $('adminCap').value=adminLimit;
     const offset=$('users').scrollTop;
     $('users').replaceChildren();
-    if(!users.length)$('users').textContent='暂时没有新注册的用户。';
+    if(!users.length)$('users').textContent='暂无申请或其他组员。';
     for(const u of users){
       const row=document.createElement('div'),label=document.createElement('span'),btn=document.createElement('button');
-      row.className='memberRow';label.textContent=u.name+' · '+(u.allowed?'已授权':'未授权')+' · '+new Date(u.created).toLocaleString('zh-CN');
-      btn.className='btn '+(u.allowed?'btn-secondary':'btn-primary');btn.textContent=u.allowed?'撤销授权':'授权组内模型';
+      row.className='memberRow';label.textContent=u.name+' · '+(u.pending?'申请加入':u.allowed?'已加入':'未授权')+' · '+new Date(u.created).toLocaleString('zh-CN');
+      btn.className='btn '+(u.allowed?'btn-secondary':'btn-primary');btn.textContent=u.allowed?'移出小组':u.pending?'批准加入':'授权加入';
       btn.onclick=()=>act(async()=>{
         renderUsers(await request('permission',{target:u.name,allow:!u.allowed}));
         $('accountMsg').textContent=u.name+(u.allowed?' 已撤销授权。':' 已获组内模型权限。');
@@ -266,31 +284,70 @@
         $('accountMsg').textContent=u.name+' 每日上限已设为 '+limit+' 次。';
       });
       controls.append('今日已用 '+u.used+' 次 · 剩余 '+Math.max(0,u.daily_limit-u.used)+' 次 · 每日上限',input,save);
-      row.append(label,btn,controls);$('users').append(row);
+      row.append(label,btn);
+      if(u.pending){
+        const reject=document.createElement('button');
+        reject.type='button';reject.className='btn btn-secondary';reject.textContent='拒绝';
+        reject.onclick=()=>act(async()=>{renderUsers(await request('permission',{target:u.name,allow:false}));});
+        row.append(reject);
+      }
+      row.append(controls);$('users').append(row);
     }
     $('users').scrollTop=offset;
   }
-  async function refresh(){
-    const u=await request('me');isAdmin=u.admin;verified=u.allowed;syncArk();
+  const panel=window.createTeamPanel({
+    request,current:()=>({id:teamId,name:teamName,admin:isAdmin,allowed:verified,user:currentUser}),
+    photo:(id,index)=>groupRequest('record-photo',{id,index},AbortSignal.timeout(60000)),
+    choose:async id=>{
+      if(controller||verifying||arkBusy)throw Error('请等待当前任务结束后再切换。');
+      verifying=true;updateRunState();
+      try{await refresh(id);}finally{verifying=false;updateRunState();}
+    }
+  });
+  for(const [button,tab] of [['openTeams','teams'],['newTeam','create'],['teamHistory','records'],['teamKeys','keys']]){
+    $(button).onclick=()=>panel.open(tab);
+  }
+  async function refresh(id=teamId){
+    const u=await request('me',{team:id});
+    if(id!==teamId&&!u.allowed)throw Error('尚未加入这个小组。');
+    const change=id!==teamId;
+    if(change){
+      resetArk();$('clear').click();$('users').replaceChildren();$('adminCap').value='';
+    }
+    teamId=id;teamName=u.teamName;currentUser=u.name;isAdmin=u.admin;verified=u.allowed;hasArk=false;
     $('profile').hidden=false;$('signIn').hidden=true;$('openAdmin').hidden=!isAdmin;
-    $('identity').textContent=u.name+' · '+(isAdmin?'管理员':verified?'已授权':'等待管理员授权');
+    $('teamHistory').hidden=$('teamPrivacy').hidden=!verified;
+    $('teamKeys').hidden=!isAdmin||id==='default';
+    $('adminTitle').textContent=teamName+' · 入组审批与额度';
+    $('identity').textContent=u.name+' · '+(verified?teamName+(isAdmin?' · 管理员':' · 组员'):'请选择或创建小组');
     $('quota').textContent='';
-    setStatus(verified?'已登录，可上传图片并选择分析模型。':'请联系管理员授权，然后点击刷新权限。');
-    if(!verified){reports.clear();resetReport();$('quota').textContent='请联系管理员授权，然后点击刷新权限。';}
-
-    if(verified){const data=await request('check');catalog(data.enabled);}
+    setStatus(verified?'当前小组 · '+teamName:'创建小组或申请加入，也可切换到个人 API。');
+    if(!verified){
+      reports.clear();resetReport();resetArk();catalog([]);
+      $('quota').textContent='点击「小组列表与申请」查看审核状态。';
+    }else{
+      const data=await request('check');catalog(data.enabled);hasArk=!!data.ark;
+      try{localStorage.setItem('labTeam:'+u.name,id);}catch{}
+    }
+    syncArk();
   }
   $('saveAdmin').onclick=()=>act(async()=>{
     const limit=$('adminCap').valueAsNumber;
     if(!Number.isInteger(limit)||limit<0||limit>1000)throw Error('请输入 0 至 1000 的整数。');
-    renderUsers(await request('limit',{target:'admin',limit}));
+    renderUsers(await request('limit',{target:currentUser,limit}));
     await request('check');
     $('accountMsg').textContent='管理员本人的每日上限已设为 '+limit+' 次。';
   });
   async function finishLogin(result){
     if(!result.token)throw Error('登录失败，请稍后重试。');
     token=result.token;$('signIn').reset();showPage(true);
-    $('profile').hidden=false;$('signIn').hidden=true;await refresh();
+    $('profile').hidden=false;$('signIn').hidden=true;
+    const user=await request('me');
+    const {teams}=await request('teams');
+    let prior;
+    try{prior=localStorage.getItem('labTeam:'+user.name);}catch{}
+    const joined=teams.filter(t=>['owner','member'].includes(t.state));
+    await refresh(joined.find(t=>t.id===prior)?.id||joined[0]?.id||'default');
   }
   $('quickLogin').onclick=()=>act(async()=>{
     if(!savedDevice||Date.now()>=savedDevice.expires){await clearSaved();throw Error('本机登录已到期，请输入密码。')}
@@ -399,7 +456,7 @@
   }
   function updateRunState(){
     const ready=images.length>0 && images.every(function(item){return item.status==='ready';});
-    const configured=personal?!!(endpoint.value.trim()&&apiKey.value.trim()&&modelId.value.trim()):verified;
+    const configured=personal?!!(endpoint.value.trim()&&apiKey.value.trim()&&modelId.value.trim()):verified&&!!picks[0].value;
     runBtn.disabled=controller?false:!(ready&&configured&&!testing&&!verifying);
     filesInput.disabled=!!controller;replaceInput.disabled=!!controller;$('reuse').disabled=!!controller;
     for(const el of controls) el.disabled=!!controller;
@@ -739,13 +796,14 @@
   ['dragleave','drop'].forEach(function(name){dropZone.addEventListener(name,function(event){event.preventDefault();dropZone.classList.remove('dragover');});});
   dropZone.addEventListener('drop',async function(event){
     event.preventDefault();event.stopPropagation();dropZone.classList.remove('dragover');if(controller)return;
+    const version=listVersion;
     setStatus('正在扫描拖入的文件…');
-    try{const files=await filesFromDataTransfer(event.dataTransfer);addFiles(files);setStatus(images.length?'已添加 '+images.length+' 张图片。':'未找到可添加的图片。');}
+    try{const files=await filesFromDataTransfer(event.dataTransfer);if(version!==listVersion)return;addFiles(files);setStatus(images.length?'已添加 '+images.length+' 张图片。':'未找到可添加的图片。');}
     catch(error){showError('读取拖入内容失败：'+error.message);setStatus('读取失败。');}
   });
 
   document.addEventListener('paste',function(event){
-    if($('workspace').hidden||controller||dialog.open)return;
+    if($('workspace').hidden||controller||document.querySelector('dialog[open]'))return;
     const items=Array.from(event.clipboardData&&event.clipboardData.items||[]);const files=[];
     items.forEach(function(item){if(item.kind==='file'&&/^image\/(jpeg|png|webp)$/.test(item.type)){const f=item.getAsFile();if(f)files.push(f);}});
     if(!files.length)return;
@@ -870,7 +928,7 @@
 
   runBtn.addEventListener('click',async function(){
     if(controller){controller.abort();return;}
-    if(!images.length||!images.every(item=>item.status==='ready')||testing||verifying||(!personal&&!verified))return;
+    if(!images.length||!images.every(item=>item.status==='ready')||testing||verifying||(!personal&&(!verified||!picks[0].value)))return;
     let cfg=null;
     try{if(personal)cfg=personalConfig();}catch(e){showError(e.message);return;}
     const models=cfg?[]:modelList(),model=cfg?'个人 API · '+cfg.id:modelNames(models);
@@ -915,7 +973,7 @@
           throw Error('整图与放大区域合计过大。请降低分析深度或减少图片后重试，本次未提交。');
         signal.throwIfAborted();
         phase=model+' 正在分析六类风险';update();resultEl.textContent=phase+'…';
-        data=await groupRequest('analyze',{models,urls,sizes:images.map(item=>[item.width,item.height]),regions:requested,depth,scope,conditions},signal);
+        data=await groupRequest('analyze',{models,urls,sizes:images.map(item=>[item.width,item.height]),regions:requested,depth,scope,conditions},signal,images.map(item=>item.original||item.file));
       }
       signal.throwIfAborted();
       if(data.report?.findings?.length!==6)throw Error('未收到完整的六类分析结果。');
@@ -932,7 +990,7 @@
         reports.set(key,{data:data.report,run:lastRun,at:Date.now()});
         if(reports.size>8)reports.delete(reports.keys().next().value);
       }
-      setStatus('分析完成 · '+seconds()+' 秒'+(data.report.repaired?' · 已修复报告格式':'')+'。请现场复核。');
+      setStatus((data.recordWarning||'')+'分析完成 · '+seconds()+' 秒'+(data.report.repaired?' · 已修复报告格式':'')+'。请现场复核。');
     }catch(err){
       if(id!==generation)return;
       renderEmpty();
@@ -947,7 +1005,7 @@
 
   function enableClip(){
     $('makeClip').disabled=images.some(x=>x.status==='loading')||!frameReady||!$('shotText').value.trim();
-    $('arkCreate').disabled=$('makeClip').disabled||arkBusy||!!arkTask||!isAdmin||!verified||personal;
+    $('arkCreate').disabled=$('makeClip').disabled||arkBusy||!!arkTask||!hasArk||!verified||personal;
   }
   async function syncFrame(){
     const select=$('clipImage'),selected=select.value;
@@ -1000,11 +1058,12 @@
     enableClip();
   }
   $('clipUpload').onclick=()=>{
+    const version=listVersion;
     const input=document.createElement('input');
     input.type='file';input.accept=filesInput.accept;
     input.onchange=async()=>{
       const file=input.files[0];
-      if(!file)return;
+      if(!file||version!==listVersion)return;
       const adding=addFiles([file]);
       const pending=images.find(x=>x.file===file);
       if(pending){$('clipImage').value=pending.id;syncFrame();}
@@ -1054,11 +1113,11 @@
     $('arkMovie').removeAttribute('src');$('arkMovie').load();$('arkLink').removeAttribute('href');
   }
   function syncArk(){
-    const show=!!token&&isAdmin&&verified&&!personal;
+    const show=!!token&&hasArk&&verified&&!personal;
     $('arkPanel').hidden=!show;$('webChoice').open=!show;
     if(!show){clearTimeout(arkTimer);$('arkMovie').pause();return;}
     if(!arkTask&&!arkBusy){
-      try{arkTask=JSON.parse(sessionStorage.getItem('labVideoTask'));}catch{}
+      try{arkTask=JSON.parse(sessionStorage.getItem('labVideoTask:'+currentUser+':'+teamId));}catch{}
     }
     enableClip();
     if(arkTask&&!arkBusy)pollArk();
@@ -1066,8 +1125,8 @@
   function rememberArk(task){
     arkTask=task;
     try{
-      if(task)sessionStorage.setItem('labVideoTask',JSON.stringify(task));
-      else sessionStorage.removeItem('labVideoTask');
+      if(task)sessionStorage.setItem('labVideoTask:'+currentUser+':'+teamId,JSON.stringify(task));
+      else sessionStorage.removeItem('labVideoTask:'+currentUser+':'+teamId);
     }catch{}
   }
   async function pollArk(){
@@ -1107,12 +1166,15 @@
     enableClip();
     if($('arkCreate').disabled)return;
     const data={image:$('clipPreview').src,prompt:$('shotText').value.trim()};
-    if(!confirm('确认将所选照片和当前提示词发给火山方舟？生成 5 秒视频将产生 API 费用，提交占用个人额度 1 次，失败也可能占用额度。'))return;
+    const selected=images.find(item=>item.dataUrl===frameSource&&item.status==='ready');
+    if(!selected)return;
+    const original=selected.original||selected.file;
+    if(!confirm('确认将所选照片和提示词发给火山方舟？原图和视频任务将共享给「'+teamName+'」的全部成员。生成 5 秒视频将产生 API 费用，提交占用个人额度 1 次，失败也可能占用额度。'))return;
     resetArk();$('arkPanel').hidden=false;$('webChoice').open=false;
     const version=arkVersion;
     arkBusy=true;enableClip();$('arkStatus').textContent='正在提交，请勿重复操作。';
     try{
-      const result=await groupRequest('video',data,AbortSignal.timeout(75000));
+      const result=await groupRequest('video',data,AbortSignal.timeout(120000),[original]);
       if(version!==arkVersion)return;
       if(!result.id||!result.proof)throw Error('未收到任务编号。');
       rememberArk({id:result.id,proof:result.proof});

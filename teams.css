@@ -1,0 +1,24 @@
+#teamPanel{width:min(760px,95vw);max-height:90dvh;overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain}
+#teamPanel:not([open]){display:none}
+body:has(#teamPanel[open]){overflow:hidden}
+#teamPanel .tmRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+#teamPanel h2,#teamPanel .tmMain{flex:1 1 170px;min-width:0}
+#teamPanel .tmTitle{display:block;font-size:16px;line-height:1.55}
+#teamPanel small{display:block;color:#526784;font-size:14px;line-height:1.55;margin-top:4px}
+#teamPanel .tmCard{padding:16px;background:#f6f9ff;border:1px solid #dae5fc;border-radius:16px;margin:10px 0}
+#teamPanel .tmMain .tmTitle{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#teamPanel .tmTag{font-size:14px;font-weight:600;color:#2347ac;background:#e5efff;padding:6px 12px;border-radius:20px}
+#teamPanel [role=status]:not(:empty){padding:10px 14px;font-size:15px;background:#fff7df;color:#784c07;border-radius:10px;margin:12px 0}
+#teamPanel label{display:block;font-weight:600;font-size:15px;margin:12px 0}
+#teamPanel input:not([type=checkbox]){display:block;width:100%;border:1px solid #b7caed;border-radius:10px;margin-top:6px;padding:12px;background:white;color:#172554;font:inherit;font-size:16px;font-weight:400;box-sizing:border-box}
+#teamPanel input:disabled{opacity:.55}
+#teamPanel label.tmRemove{display:flex;align-items:center;gap:7px;margin-top:-6px;font-size:14px;color:#8b3e29;font-weight:400}
+#teamPanel .tmRemove input{width:17px;height:17px;margin:0}
+#teamPanel p{white-space:pre-wrap}
+@media(max-width:520px){#teamPanel{padding:15px}#teamPanel .tmRow{gap:7px}#teamPanel .btn{padding-inline:10px}#teamPanel .tmCard{padding:12px}}
+#teamPanel .tmPhotos img{display:block;max-width:100%;max-height:70dvh;margin:8px auto;object-fit:contain;border-radius:10px}
+#teamPanel .tmPhotos .tmRow{justify-content:space-between;margin:0}
+#teamPanel .tmPhotos a{font-size:15px;color:#214ba9;text-decoration:underline}
+#teamPanel details{margin:14px 0}
+#teamPanel summary{font-weight:600;cursor:pointer}
+#teamPanel pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.55;background:#f6f9ff;padding:12px;border-radius:12px}

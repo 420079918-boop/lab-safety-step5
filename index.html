@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.14-twin5" />
+<meta name="version" content="2026.12.14-groups1" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
@@ -397,6 +397,7 @@
   #twin select{max-width:100%;padding:7px;border-radius:8px;border:1px solid #cbd5e1}
   @media(max-width:900px){.twin-grid{grid-template-columns:1fr}}
 </style>
+<link rel="stylesheet" href="./teams.css?v=groups1">
 </head>
 <body class="entry">
 <header class="site-header">
@@ -452,7 +453,7 @@
         <div id="entryStatus"></div>
         <button class="btn btn-primary" type="submit" id="enterBtn">登录并进入工作台</button>
       </form>
-      <p>注册后即可进入工作台。使用组内模型需管理员授权。</p>
+      <p>注册后可创建小组或申请加入已有小组，也可使用自己的 API。</p>
       <button type="button" id="guest">使用个人 API 进入 →</button>
     </div>
   </section>
@@ -512,7 +513,14 @@
         <div class="field" id="groupPanel">
           <div hidden id="profile">
             <strong id="identity"></strong>
-            <div class="accountActions"><button type="button" class="btn btn-secondary" id="openAdmin" aria-haspopup="dialog" aria-controls="adminPanel" hidden>用户权限与每日额度</button><button class="btn btn-secondary" id="refreshUser">刷新权限</button><button class="btn btn-secondary" id="logout">退出登录</button></div>
+            <div class="accountActions">
+              <button type="button" class="btn btn-primary" id="openTeams" aria-haspopup="dialog">小组列表与申请</button>
+              <button type="button" class="btn btn-secondary" id="newTeam" aria-haspopup="dialog">创建小组</button>
+              <button type="button" class="btn btn-secondary" id="teamHistory" hidden>组内记录</button>
+              <button type="button" class="btn btn-secondary" id="teamKeys" hidden>小组 API</button>
+            </div>
+            <p id="teamPrivacy" hidden>使用本组模型会共享原图、报告和视频任务。本组所有成员均可查看和下载，原图可能含定位等元数据。请先移除敏感信息。</p>
+            <div class="accountActions"><button type="button" class="btn btn-secondary" id="openAdmin" aria-haspopup="dialog" aria-controls="adminPanel" hidden>入组审批与额度</button><button class="btn btn-secondary" id="refreshUser">刷新权限</button><button class="btn btn-secondary" id="logout">退出登录</button></div>
             <details id="changeBox"><summary>修改密码</summary>
               <form id="changePassword">
                 <input type="password" id="currentPass" aria-label="当前密码" placeholder="当前密码" autocomplete="current-password" maxlength="128" required>
@@ -697,7 +705,7 @@
         </div>
         <textarea id="shotText" maxlength="1000" aria-label="视频提示词"></textarea>
         <div id="arkPanel" hidden>
-          <p class="panel-sub">管理员专用 · 方舟 Seedance 2.0 Fast · 720p · 5 秒。发送预览图和提示词，按方舟 API 计费，每次提交占用个人额度 1 次。请先遮挡人脸和敏感信息。</p>
+          <p class="panel-sub">本组成员可用 · 方舟 Seedance 2.0 Fast · 720p · 5 秒。发送预览图和提示词，原图与视频记录对本组成员可见，按本组方舟 API 计费，每次提交占用个人额度 1 次。请先遮挡人脸和敏感信息。</p>
           <div class="twin-row">
             <button type="button" class="btn btn-primary" id="arkCreate" disabled>直接生成视频 · 5 秒</button>
             <button type="button" class="btn btn-secondary" id="arkCheck" hidden>刷新进度</button>
@@ -721,7 +729,7 @@
 </main>
 <footer class="site-footer">
   <span class="footer-brand"><i></i>同济大学 · 工科导论 / C 组阶段性交付</span>
-  <span>每人每日限额由管理员设置 · 个人 API 独立计费 · 请勿上传敏感信息</span>
+  <span>各组独立计次，每人每日限额由本组管理员设置 · 个人 API 独立计费 · 请勿上传敏感信息</span>
 </footer>
 <dialog id="adminPanel" class="detail-dialog" aria-labelledby="adminTitle">
         <div class="accountActions">
@@ -753,6 +761,7 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./app.js?v=twin5"></script>
+<script src="./teams.js?v=groups1"></script>
+<script src="./app.js?v=groups1"></script>
 </body>
 </html>
