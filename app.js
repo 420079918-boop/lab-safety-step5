@@ -357,7 +357,7 @@
 
   const vision=window.LabVision;
   const CATEGORIES=vision.categories;
-  const controls=[plan,...picks,depthSel,$('chemFocus'),$('chemList'),$('clearChemList'),$('scope'),...vision.fields.map($)];
+  const controls=[$('loadDemo'),plan,...picks,depthSel,$('chemFocus'),$('chemList'),$('clearChemList'),$('scope'),...vision.fields.map($)];
   let generation=0, lastRun=null;
   const reports=new Map();
   async function reportKey(items,model,depth,scope,conditions){
@@ -510,6 +510,12 @@
     try{
       if(file.size>2000000||!crypto.subtle||!images.length||images.some(x=>x.status!=='ready'))throw Error();
       const list=JSON.parse(await file.text());
+      await applyBottleList(list,version);
+    }catch{
+      if(version===listVersion){$('chemList').value='';$('chemStatus').textContent='请先添加原图，等图片读取完成后导入本机生成的清单。';}
+    }
+  });
+  async function applyBottleList(list,version){
       if(list.format!=='lab-bottle-1'||!Array.isArray(list.hits)||!list.hits.every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h)))throw Error();
       const batch=[...images];
       await Promise.all(batch.map(async item=>{
@@ -519,10 +525,36 @@
       if(version!==listVersion)return;
       if(controller||batch.length!==images.length||batch.some(item=>!images.includes(item)))throw Error();
       bottleHashes=new Set(list.hits);screeningNote();resetReport();
-    }catch{
-      if(version===listVersion){$('chemList').value='';$('chemStatus').textContent='请先添加原图，等图片读取完成后导入本机生成的清单。';}
+  }
+
+  $('loadDemo').onclick=async()=>{
+    if(controller)return;
+    if(images.length){
+      $('chemStatus').textContent='请先移除当前图片，再载入 4 张示例照片。';
+      return;
     }
-  });
+    const version=++listVersion;
+    $('chemStatus').textContent='正在载入示例…';
+    try{
+      const response=await fetch('./bottle-demo.json?v=1');
+      if(!response.ok)throw Error();
+      const demo=await response.json();
+      if(version!==listVersion||images.length||controller)return;
+      const files=demo.photos.map(photo=>{
+        const bytes=Uint8Array.from(atob(photo.jpeg),c=>c.charCodeAt(0));
+        return new File([bytes],photo.name,{type:'image/jpeg'});
+      });
+      $('chemList').value='';
+      bottleHashes=null;
+      await addFiles(files);
+      if(version!==listVersion)return;
+      if(images.length!==4||images.some(item=>item.status!=='ready'||!files.includes(item.file)))throw Error();
+      await applyBottleList(demo,version);
+    }catch{
+      if(version===listVersion)$('chemStatus').textContent='示例载入未完成，请清空图片后重试。';
+    }
+  };
+
   function chemistryTarget(){
     const hits=matched();
     if(!$('chemFocus').checked&&!hits.length)return '';
@@ -670,7 +702,7 @@
     if(notes.length)showError(notes.join('；')+'。');
     if(!accepted.length){updateRunState();return;}
     const newItems=accepted.map(function(file){return {id:++imageSeq,name:file.name||'粘贴图片',file:file,dataUrl:'',status:'loading',error:'',loadToken:0};});
-    invalidateResult();images.push.apply(images,newItems);renderThumbs();newItems.forEach(loadItem);
+    invalidateResult();images.push.apply(images,newItems);renderThumbs();return Promise.all(newItems.map(loadItem));
   }
 
   async function filesFromDataTransfer(dt){

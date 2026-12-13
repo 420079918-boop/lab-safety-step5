@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.14-badge1" />
+<meta name="version" content="2026.12.14-demo1" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
@@ -587,6 +587,7 @@
         <div style="padding:0 12px 12px;border:1px solid #cbdcf4;border-radius:10px;margin-top:12px">
           <label class="custom-check" style="font-size:14px;color:#174fa5"><input type="checkbox" id="chemFocus" /> 化学品专项复查</label>
           <p class="panel-sub">逐瓶核对标签和封盖。横向瓶签可先旋转照片，再框选标签和瓶口。同一次分析完成。</p>
+          <button type="button" class="btn btn-secondary" style="margin-top:10px;font-size:14px" id="loadDemo">载入示例 · 4 张照片和筛查清单</button>
           <details style="margin-top:8px;font-size:13px">
             <summary style="cursor:pointer">导入本机容器筛查清单（可选）</summary>
             <p class="panel-sub">添加原图后，选择本机筛查工具生成的 JSON 清单。仅在此设备匹配，命中图片优先核验。未命中仍执行常规巡查。</p>
@@ -685,6 +686,6 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./app.js?v=admin1"></script>
+<script src="./app.js?v=demo1"></script>
 </body>
 </html>
