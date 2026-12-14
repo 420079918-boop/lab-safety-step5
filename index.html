@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.14-groups1" />
+<meta name="version" content="2026.12.14-avatar1" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
@@ -396,8 +396,25 @@
   #twin #clipPreview{object-fit:contain;background:#eef3fa;max-height:270px}
   #twin select{max-width:100%;padding:7px;border-radius:8px;border:1px solid #cbd5e1}
   @media(max-width:900px){.twin-grid{grid-template-columns:1fr}}
+  #accountCorner{position:relative;flex:none;margin-left:auto}
+  .header-inner:has(#accountCorner:not([hidden])) .status-pill{display:none}
+  .header-inner:has(#accountCorner:not([hidden])) .top-nav{margin-left:auto;margin-right:0}
+  #avatar{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid #ffffff80;cursor:pointer;background:linear-gradient(145deg,#2341a6,#3277e9);color:white;box-shadow:0 3px 9px #2341a625}
+  #avatar:hover,#avatar[aria-expanded=true]{box-shadow:0 0 0 4px #dceaff}
+  #groupPanel{position:absolute;right:0;top:calc(100% + 12px);width:min(426px,calc(100vw - 32px));max-height:calc(100dvh - 92px);overflow:auto;overscroll-behavior:contain;background:white;border:1px solid #dce5f6;border-radius:20px;padding:20px;box-shadow:0 18px 50px #18326024;color:#172554;overflow-wrap:anywhere}
+  #identity{display:block;font-size:16px;margin-bottom:14px}
+  #groupPanel .btn{padding:9px 11px}
+  #groupPanel .accountActions{gap:7px;margin:12px 0}
+  #groupPanel #logout{color:#ad3030}
+  #groupPanel #teamPrivacy{font-size:14px;line-height:1.6;color:#475569;margin:12px 0}
+  #groupPanel #quota{border-top:1px solid #e1e9f5;padding-top:12px;margin-bottom:0}
+  #groupContext{padding:12px 14px;background:#f5f8ff;border:1px solid #e0e9fb;border-radius:12px;overflow-wrap:anywhere}
+  #groupContext[hidden],#accountCorner[hidden]{display:none}
+  #activeTeam{font-size:14px;color:var(--title)}
+  #sharingHint{margin:5px 0 0;font-size:14px}
+  @media(max-width:480px){#groupPanel{padding:16px}.header-inner{gap:8px}.brand-copy strong{white-space:normal}}
 </style>
-<link rel="stylesheet" href="./teams.css?v=groups1">
+<link rel="stylesheet" href="./teams.css?v=avatar1">
 </head>
 <body class="entry">
 <header class="site-header">
@@ -413,6 +430,33 @@
       <a href="#twin">数字孪生</a>
     </nav>
     <span class="status-pill"><i></i>六类风险 · 辅助巡查</span>
+    <div id="accountCorner" hidden>
+      <button type="button" id="avatar" aria-controls="groupPanel" aria-expanded="false" aria-label="账号与小组" title="账号与小组">
+        <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1"/></svg>
+      </button>
+        <div class="field" id="groupPanel" hidden aria-label="账号与小组" role="region">
+          <div hidden id="profile">
+            <strong id="identity"></strong>
+            <div class="accountActions">
+              <button type="button" class="btn btn-primary" id="openTeams" aria-haspopup="dialog">小组列表与申请</button>
+              <button type="button" class="btn btn-secondary" id="newTeam" aria-haspopup="dialog">创建小组</button>
+              <button type="button" class="btn btn-secondary" id="teamHistory" hidden>组内记录</button>
+              <button type="button" class="btn btn-secondary" id="teamKeys" hidden>小组 API</button>
+            </div>
+            <p id="teamPrivacy" hidden>使用本组模型会共享原图、报告和视频任务。本组所有成员均可查看和下载，原图可能含定位等元数据。请先移除敏感信息。</p>
+            <div class="accountActions"><button type="button" class="btn btn-secondary" id="openAdmin" aria-haspopup="dialog" aria-controls="adminPanel" hidden>入组审批与额度</button><button class="btn btn-secondary" id="refreshUser">刷新权限</button><button class="btn btn-secondary" id="logout">退出登录</button></div>
+            <details id="changeBox"><summary>修改密码</summary>
+              <form id="changePassword">
+                <input type="password" id="currentPass" aria-label="当前密码" placeholder="当前密码" autocomplete="current-password" maxlength="128" required>
+                <input type="password" id="nextPass" aria-label="新密码" placeholder="新密码，至少 12 位" autocomplete="new-password" maxlength="128" required>
+                <button class="btn btn-secondary" type="submit">修改并退出</button>
+              </form>
+            </details>
+          </div>
+          <div id="accountMsg" role="status"></div>
+          <p id="quota" role="status" style="margin-top:8px;font-size:14px;color:#475569">登录后查看每日额度，北京时间零点重置。</p>
+        </div>
+    </div>
   </div>
 </header>
 <main id="entryPage">
@@ -498,7 +542,7 @@
       </div>
 
       <div class="mode-switch" role="group" aria-label="选择分析方式">
-        <button type="button" id="groupMode" aria-pressed="true" aria-controls="groupPanel groupNote">组内模型</button>
+        <button type="button" id="groupMode" aria-pressed="true" aria-controls="groupContext groupNote">组内模型</button>
         <button type="button" id="personalMode" aria-pressed="false" aria-controls="personalPanel personalModel">使用自己的 API</button>
       </div>
       <div class="control-grid">
@@ -510,27 +554,9 @@
             <span>快速档长边上限为 1280 像素。符合尺寸要求时，自动放大台面和地面细节。</span>
           </div>
         </div>
-        <div class="field" id="groupPanel">
-          <div hidden id="profile">
-            <strong id="identity"></strong>
-            <div class="accountActions">
-              <button type="button" class="btn btn-primary" id="openTeams" aria-haspopup="dialog">小组列表与申请</button>
-              <button type="button" class="btn btn-secondary" id="newTeam" aria-haspopup="dialog">创建小组</button>
-              <button type="button" class="btn btn-secondary" id="teamHistory" hidden>组内记录</button>
-              <button type="button" class="btn btn-secondary" id="teamKeys" hidden>小组 API</button>
-            </div>
-            <p id="teamPrivacy" hidden>使用本组模型会共享原图、报告和视频任务。本组所有成员均可查看和下载，原图可能含定位等元数据。请先移除敏感信息。</p>
-            <div class="accountActions"><button type="button" class="btn btn-secondary" id="openAdmin" aria-haspopup="dialog" aria-controls="adminPanel" hidden>入组审批与额度</button><button class="btn btn-secondary" id="refreshUser">刷新权限</button><button class="btn btn-secondary" id="logout">退出登录</button></div>
-            <details id="changeBox"><summary>修改密码</summary>
-              <form id="changePassword">
-                <input type="password" id="currentPass" aria-label="当前密码" placeholder="当前密码" autocomplete="current-password" maxlength="128" required>
-                <input type="password" id="nextPass" aria-label="新密码" placeholder="新密码，至少 12 位" autocomplete="new-password" maxlength="128" required>
-                <button class="btn btn-secondary" type="submit">修改并退出</button>
-              </form>
-            </details>
-          </div>
-          <div id="accountMsg" role="status"></div>
-          <p id="quota" role="status" style="margin-top:8px;font-size:14px;color:#475569">登录后查看每日额度，北京时间零点重置。</p>
+        <div id="groupContext" class="field">
+          <strong id="activeTeam">当前小组</strong>
+          <p class="panel-sub" id="sharingHint"></p>
         </div>
         <div class="field" id="personalModel" hidden>
           <label for="modelId">视觉模型 ID</label>
@@ -761,7 +787,7 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./teams.js?v=groups1"></script>
-<script src="./app.js?v=groups1"></script>
+<script src="./teams.js?v=avatar1"></script>
+<script src="./app.js?v=avatar1"></script>
 </body>
 </html>

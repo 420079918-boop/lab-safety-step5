@@ -84,9 +84,9 @@
   }
   function switchMode(usePersonal){
     if(controller||testing||verifying||personal===usePersonal)return;
-    personal=usePersonal;syncArk();$('openAdmin').hidden=personal||!isAdmin;
+    personal=usePersonal;syncArk();$('openAdmin').hidden=!isAdmin;
     modes.forEach((button,i)=>button.setAttribute('aria-pressed',String(personal===(i===1))));
-    $('groupPanel').hidden=$('groupNote').hidden=personal;
+    $('groupContext').hidden=$('groupNote').hidden=personal;
     $('personalPanel').hidden=$('personalModel').hidden=!personal;
     reports.clear();resetReport();showError('');testMessage();updateRunState();
     setStatus(personal?'填写个人接口、模型 ID 和密钥后即可分析。':verified?'组内模型已授权。':'请登录并确认组内模型权限。');
@@ -176,6 +176,7 @@
     }
     if(response.status===403&&result.error!=='视频任务凭据无效。'&&['check','analyze','records','record','record-photo','video','video-status'].includes(path)){
       rememberArk(null);resetArk();panel.reset();$('teamHistory').hidden=true;
+      $('activeTeam').textContent='小组权限已变更';$('sharingHint').textContent='请点击右上角头像刷新权限。';
       verified=false;hasArk=false;syncArk();reports.clear();$('identity').textContent='组内模型未授权';$('quota').textContent='';updateRunState();
     }
     if(!response.ok||(['analyze','check'].includes(path)&&!Number.isInteger(result.remaining)))throw Error(result.error||'组内服务未返回有效结果，请稍后再试。');
@@ -227,7 +228,29 @@
     $('password').autocomplete=create?'new-password':'current-password';
     $('password').value=$('repeatPass').value=$('accountMsg').textContent='';
   }
+  const avatar=$('avatar'),accountPanel=$('groupPanel'),corner=$('accountCorner');
+  function accountMenu(open){
+    accountPanel.hidden=!open;
+    avatar.setAttribute('aria-expanded',String(open));
+    if(!open){$('changeBox').open=false;$('changePassword').reset();}
+  }
+  avatar.onclick=()=>accountMenu(accountPanel.hidden);
+  document.addEventListener('pointerdown',event=>{
+    if(!accountPanel.hidden&&!corner.contains(event.target))accountMenu(false);
+  });
+  document.addEventListener('focusin',event=>{
+    if(!accountPanel.hidden&&!corner.contains(event.target))accountMenu(false);
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&!accountPanel.hidden){accountMenu(false);avatar.focus();}
+  });
   function showPage(work){
+    accountMenu(false);corner.hidden=!work||!token;
+    if(!work){
+      personal=false;modes.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===0)));
+      $('personalPanel').hidden=$('personalModel').hidden=true;
+      $('groupNote').hidden=$('groupContext').hidden=false;
+    }
     $('entryPage').hidden=work;$('workspace').hidden=!work;
     document.body.classList.toggle('entry',!work);
     document.title=work?'实验室安全分析工作台':'登录与注册 · 实验室安全分析工作台';
@@ -247,7 +270,7 @@
     $('clear').click();setStatus('请登录组内账号。');selectEntry(false);showPage(false);
   }
   async function act(fn){
-    if(controller||personal||verifying)return;
+    if(controller||testing||verifying)return;
     if($('adminPanel').open)$('adminStatus').textContent='处理中…';
     verifying=true;updateRunState();$('accountMsg').textContent='处理中…';showError('');
     try{await fn();if($('accountMsg').textContent==='处理中…')$('accountMsg').textContent='';}
@@ -318,6 +341,9 @@
     $('profile').hidden=false;$('signIn').hidden=true;$('openAdmin').hidden=!isAdmin;
     $('teamHistory').hidden=$('teamPrivacy').hidden=!verified;
     $('teamKeys').hidden=!isAdmin||id==='default';
+    avatar.title=u.name+' · 账号与小组';
+    $('activeTeam').textContent=verified?teamName:'尚未加入小组';
+    $('sharingHint').textContent=verified?'提交后，本组成员可查看和下载原图、报告及视频。':'点击右上角头像，创建小组或申请加入。';
     $('adminTitle').textContent=teamName+' · 入组审批与额度';
     $('identity').textContent=u.name+' · '+(verified?teamName+(isAdmin?' · 管理员':' · 组员'):'请选择或创建小组');
     $('quota').textContent='';
@@ -402,7 +428,7 @@
     });
   }
   $('openAdmin').onclick=()=>{
-    if(!isAdmin||personal||verifying||controller)return;
+    if(!isAdmin||verifying||controller)return;
     $('adminPanel').showModal();
     loadMembers();
   };
@@ -464,7 +490,7 @@
     for(const el of modes)el.disabled=busy;
     for(const el of document.querySelectorAll('#entryPage input,#entryPage button'))el.disabled=busy;
     for(const el of [...personalFields,$('testApi'),$('forgetApi')])el.disabled=busy||!personal;
-    for(const el of document.querySelectorAll('#groupPanel button,#groupPanel input,#adminPanel button,#adminPanel input'))el.disabled=busy||personal;
+    for(const el of document.querySelectorAll('#groupPanel button,#groupPanel input,#adminPanel button,#adminPanel input'))el.disabled=busy;
     dropZone.classList.toggle('is-busy',!!controller);dropZone.setAttribute('aria-disabled',controller?'true':'false');
   }
 
