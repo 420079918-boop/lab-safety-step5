@@ -2,14 +2,14 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.14-avatar1" />
+<meta name="version" content="2026.12.14-studio1" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
 <title>实验室安全分析工作台 · 组内与个人 API</title>
 <meta name="referrer" content="no-referrer" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https:; media-src 'self' https:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
-<link rel="icon" href="data:," />
+<link rel="icon" href="./twin/tongji.png" />
 <script src="./vision.js?v=chem3"></script>
 <style>
   :root{
@@ -74,39 +74,12 @@
     background-size:42px 42px;
   }
   .hero::after{content:"";position:absolute;width:360px;height:360px;right:-120px;bottom:-190px;border-radius:50%;background:rgba(6,182,212,.22);filter:blur(10px)}
-  .hero-copy{position:relative;z-index:2;animation:fadeUp .65s ease both}
-  .hero-kicker{display:inline-flex;align-items:center;gap:8px;margin:0 0 14px;color:#a5f3fc;font-size:13px;font-weight:800;letter-spacing:.14em}
-  .hero-kicker::before{content:"";width:22px;height:2px;border-radius:2px;background:#67e8f9}
+  .hero-copy{position:relative;z-index:2;}
   .hero h1{margin:0 0 16px;font-size:clamp(30px,3.25vw,45px);line-height:1.18;letter-spacing:-.025em;color:#fff}
-  .hero-desc{max-width:720px;margin:0;color:#dbeafe;font-size:16px;line-height:1.8}
-  .hero-tags{display:flex;gap:9px;flex-wrap:wrap;margin-top:24px}
-  .hero-tag{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid rgba(165,243,252,.25);border-radius:999px;background:rgba(255,255,255,.08);color:#e0f2fe;font-size:13px;font-weight:650;backdrop-filter:blur(8px)}
-  .hero-tag svg{width:14px;height:14px;color:#67e8f9}
-  .hero-visual{position:relative;z-index:2;min-height:282px;animation:fadeUp .75s .08s ease both}
-  .dashboard{
-    position:relative;padding:18px;border-radius:22px;border:1px solid rgba(255,255,255,.22);
-    background:linear-gradient(145deg,rgba(255,255,255,.17),rgba(255,255,255,.07));
-    box-shadow:0 24px 50px rgba(2,6,23,.24),inset 0 1px 0 rgba(255,255,255,.18);backdrop-filter:blur(16px);
-  }
-  .dash-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;color:#e0f2fe;font-size:12px;font-weight:700}
-  .dash-dots{display:flex;gap:5px}.dash-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.32)}.dash-dots i:first-child{background:#fda4af}.dash-dots i:nth-child(2){background:#fcd34d}.dash-dots i:nth-child(3){background:#86efac}
-  .dash-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:12px}
-  .scan-card{position:relative;min-height:174px;border-radius:15px;overflow:hidden;background:linear-gradient(145deg,#0f172a,#1e293b);border:1px solid rgba(255,255,255,.13)}
-  .scan-card::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 68% 35%,rgba(34,211,238,.22),transparent 34%),linear-gradient(120deg,rgba(37,99,235,.18),transparent)}
-  .scan-frame{position:absolute;inset:24px 30px;border:1px solid rgba(103,232,249,.52);border-radius:9px}
-  .scan-frame::before,.scan-frame::after{content:"";position:absolute;width:22px;height:22px;border-color:#67e8f9;border-style:solid}
-  .scan-frame::before{left:-1px;top:-1px;border-width:2px 0 0 2px;border-radius:9px 0 0 0}.scan-frame::after{right:-1px;bottom:-1px;border-width:0 2px 2px 0;border-radius:0 0 9px 0}
-  .scan-line{position:absolute;left:12px;right:12px;height:2px;background:linear-gradient(90deg,transparent,#67e8f9,transparent);box-shadow:0 0 16px #22d3ee;animation:scan 3.2s ease-in-out infinite}
-  .scan-label{position:absolute;left:12px;bottom:10px;padding:4px 8px;border-radius:7px;background:rgba(2,6,23,.58);color:#a5f3fc;font-size:10px;font-weight:700;letter-spacing:.08em}
-  .metric-stack{display:grid;gap:10px}
-  .metric{padding:12px;border-radius:13px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.12)}
-  .metric small{display:block;color:#bae6fd;font-size:10px;font-weight:700;letter-spacing:.06em}.metric strong{display:block;margin-top:2px;color:#fff;font-size:22px;line-height:1.2}.metric span{color:#a5f3fc;font-size:11px}
-  .dash-foot{display:flex;align-items:center;gap:8px;margin-top:13px;color:#cffafe;font-size:11px;font-weight:650}
-  .dash-foot i{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 4px rgba(74,222,128,.14)}
   .workspace{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr);gap:22px;margin-top:24px;align-items:start}
   .panel{
     background:rgba(255,255,255,.92);border:1px solid rgba(226,232,240,.9);border-radius:24px;padding:26px;
-    box-shadow:var(--shadow-sm);backdrop-filter:blur(12px);animation:fadeUp .65s .12s ease both;
+    box-shadow:var(--shadow-sm);backdrop-filter:blur(12px);
   }
   .result-panel{position:sticky;top:94px;animation-delay:.18s}
   .panel-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:22px}
@@ -414,14 +387,20 @@
   #sharingHint{margin:5px 0 0;font-size:14px}
   @media(max-width:480px){#groupPanel{padding:16px}.header-inner{gap:8px}.brand-copy strong{white-space:normal}}
 </style>
-<link rel="stylesheet" href="./teams.css?v=avatar1">
+<link rel="stylesheet" href="./teams.css?v=studio1">
+<meta property="og:title" content="同济大学 · 实验室安全分析工作台">
+<meta property="og:description" content="上传实验室照片，逐项核查六类风险，导出分析报告。">
+<meta property="og:image" content="https://420079918-boop.github.io/lab-safety-step5/twin/start.png">
+<link rel="stylesheet" href="./studio.css?v=1">
+<link rel="stylesheet" href="./report-ui.css?v=1">
 </head>
 <body class="entry">
+<noscript>请启用 JavaScript 以使用实验室安全分析工作台。</noscript>
 <header class="site-header">
   <div class="header-inner">
     <a class="brand" href="#" aria-label="实验室安全分析工作台首页">
       <!-- https://www.tongji.edu.cn/xxgk1/xxbs1.htm -->
-      <img class="brand-mark" alt="同济大学校徽" width="46" height="46" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIwAAACMCAYAAACuwEE+AAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAyFpVFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNS1jMDE0IDc5LjE1MTQ4MSwgMjAxMy8wMy8xMy0xMjowOToxNSAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiB4bWxuczp4bXBNTT0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL21tLyIgeG1sbnM6c3RSZWY9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9zVHlwZS9SZXNvdXJjZVJlZiMiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIChXaW5kb3dzKSIgeG1wTU06SW5zdGFuY2VJRD0ieG1wLmlpZDozRDQ3QkU4RTRDODgxMUU4QTk2QkI2MDE4NDlCMUNDMiIgeG1wTU06RG9jdW1lbnRJRD0ieG1wLmRpZDozRDQ3QkU4RjRDODgxMUU4QTk2QkI2MDE4NDlCMUNDMiI+IDx4bXBNTTpEZXJpdmVkRnJvbSBzdFJlZjppbnN0YW5jZUlEPSJ4bXAuaWlkOjNENDdCRThDNEM4ODExRThBOTZCQjYwMTg0OUIxQ0MyIiBzdFJlZjpkb2N1bWVudElEPSJ4bXAuZGlkOjNENDdCRThENEM4ODExRThBOTZCQjYwMTg0OUIxQ0MyIi8+IDwvcmRmOkRlc2NyaXB0aW9uPiA8L3JkZjpSREY+IDwveDp4bXBtZXRhPiA8P3hwYWNrZXQgZW5kPSJyIj8+jVb5nwAAMOtJREFUeNrsXQm8jVX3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">
+      <img class="brand-mark" alt="同济大学校徽" width="46" height="46" src="./twin/tongji.png">
       <span class="brand-copy"><small>TONGJI UNIVERSITY · ENGINEERING INTRO</small><strong>实验室安全分析工作台</strong></span>
     </a>
     <nav class="top-nav" aria-label="页面导航">
@@ -430,6 +409,7 @@
       <a href="#twin">数字孪生</a>
     </nav>
     <span class="status-pill"><i></i>六类风险 · 辅助巡查</span>
+    <button id="backLogin" type="button" hidden>返回登录</button>
     <div id="accountCorner" hidden>
       <button type="button" id="avatar" aria-controls="groupPanel" aria-expanded="false" aria-label="账号与小组" title="账号与小组">
         <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1"/></svg>
@@ -458,6 +438,12 @@
         </div>
     </div>
   </div>
+  <nav class="steps" aria-label="工作台步骤">
+    <div>
+      <a href="#input">① 上传</a><a href="#conditions">② 条件</a><a href="#analyze">③ 分析</a><a href="#results">④ 报告</a><a href="#twin">⑤ 孪生</a>
+      <span id="quickQuota"></span>
+    </div>
+  </nav>
 </header>
 <main id="entryPage">
   <section class="entryCard" aria-label="工作台账号">
@@ -486,61 +472,86 @@
         <button type="button" id="forgetDevice">忘记本机</button>
       </div>
       <form id="signIn">
+        <div id="entryStatus" role="alert" aria-live="assertive"></div>
         <label for="username">用户名</label>
-        <input id="username" placeholder="3–32 位英文字母、数字或下划线" maxlength="32" autocomplete="username" autocapitalize="none" required>
+        <input id="username" name="username" placeholder="3–32 位英文字母、数字或下划线" maxlength="32" autocomplete="username" autocapitalize="none" required>
         <label for="password">密码</label>
-        <input id="password" type="password" placeholder="至少 12 位" maxlength="128" autocomplete="current-password" required>
+        <input id="password" name="password" type="password" placeholder="至少 12 位" maxlength="128" autocomplete="current-password" required>
+        <button type="button" id="showPass" aria-pressed="false">显示密码</button>
         <div id="repeatField" hidden><label for="repeatPass">确认密码</label>
           <input id="repeatPass" type="password" placeholder="再次输入密码" autocomplete="new-password" maxlength="128"></div>
         <label class="rememberChoice"><input type="checkbox" id="remember"> 在本机记住密码 30 天</label>
         <small class="deviceTip">下次可在此浏览器一键登录。公用设备请勿勾选。</small>
-        <div id="entryStatus"></div>
+
         <button class="btn btn-primary" type="submit" id="enterBtn">登录并进入工作台</button>
       </form>
       <p>注册后可创建小组或申请加入已有小组，也可使用自己的 API。</p>
-      <button type="button" id="guest">使用个人 API 进入 →</button>
+      <button type="button" id="guest">使用个人 API 进入</button>
     </div>
   </section>
 </main>
 <main id="workspace" hidden>
   <section class="hero" id="analysis">
     <div class="hero-copy">
-      <p class="hero-kicker">实验室安全 · 证据驱动分析</p>
       <h1>多图输入 + 现场条件，<br>逐项给出可复核的风险判断</h1>
-      <p class="hero-desc">云端模型按六类实验室安全风险输出结构化结果：状态、等级、画面依据与处置建议。所有判断仅基于可见事实，现场请以人工复核为准。</p>
-      <div class="hero-tags">
-        <span class="hero-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 15 5-5 4 4 3-3 6 6"/></svg>整图与重点区域识别</span>
-        <span class="hero-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>结构化 JSON</span>
-        <span class="hero-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>快速 / 标准 / 深度</span>
-        <span class="hero-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>一键导出报告</span>
-      </div>
+      <p>整图与局部复查 · 证据定位 · PDF 与 Markdown 导出</p>
     </div>
-    <div class="hero-visual" aria-hidden="true">
-      <div class="dashboard">
-        <div class="dash-head"><span>SAFETY ANALYSIS / LIVE</span><span class="dash-dots"><i></i><i></i><i></i></span></div>
-        <div class="dash-grid">
-          <div class="scan-card">
-            <div class="scan-frame"></div>
-            <div class="scan-line"></div>
-            <span class="scan-label">VISION · 04 FRAMES</span>
-          </div>
-          <div class="metric-stack">
-            <div class="metric"><small>风险类别</small><strong>06</strong><span>六类逐项判断</span></div>
-            <div class="metric"><small>输出结构</small><strong>JSON</strong><span>证据 + 建议</span></div>
-          </div>
-        </div>
-        <div class="dash-foot"><i></i>六类巡查 · 现场复核</div>
-      </div>
-    </div>
+    <div class="metrics"><span><b>6</b>风险类别</span><span><b>3</b>分析深度</span><span><b>4 张</b>单次图片上限</span></div>
   </section>
-
   <div class="workspace">
-    <section class="panel input-panel">
-      <div class="panel-head">
-        <span class="step-badge">01</span>
-        <div><h2>素材与现场条件</h2><p class="panel-sub">上传图片并补充观察条件，帮助模型更准确地判断现场风险。</p></div>
+    <section class="panel input-panel" id="input">
+      <div class="panel-head"><span class="step-badge">01</span>
+        <div><h2>上传现场照片</h2><p class="panel-sub">支持 JPG、PNG、WebP，每张最多 20 MB</p></div>
+      </div>
+      <div class="field">
+        <label class="upload-zone" id="drop" for="files">
+          <input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple />
+          <span class="upload-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L8 8m4-4 4 4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          </span>
+          <span class="upload-copy"><span class="upload-title" id="dropText">点击选择、拖入图片 / 文件夹，或 Ctrl+V 粘贴</span><span class="upload-hint">建议搭配全景和细节，可框选重点区域</span></span><span class="chooseFile">选择文件</span>
+        </label>
+        <div class="thumbs" id="thumbs"></div>
+        <p class="view-hint" id="viewHint" role="status"></p>
+        <input id="replaceFiles" type="file" accept="image/jpeg,image/png,image/webp" hidden />
       </div>
 
+
+      <div class="panel-head" id="conditions"><span class="step-badge">02</span>
+        <div><h2>现场条件</h2><p class="panel-sub">只填已知情况，其余按照片判断。</p></div>
+      </div>
+      <div class="conditions">
+        <div class="field"><label for="ppe">人员护目</label><select id="ppe"><option>未补充</option><option>已佩戴</option><option>未佩戴</option></select></div>
+        <div class="field"><label for="chem">化学品容器</label><select id="chem"><option>未补充</option><option>已密闭标识</option><option>敞口/标识不清</option></select></div>
+        <div class="field"><label for="fire">火源与易燃物</label><select id="fire"><option>未补充</option><option>无明火</option><option>存在明火</option></select></div>
+        <div class="field"><label for="elec">电气外观</label><select id="elec"><option>未补充</option><option>正常</option><option>破损/裸露</option></select></div>
+        <div class="field"><label for="block">通道与设施</label><select id="block"><option>未补充</option><option>畅通</option><option>被占用</option></select></div>
+        <div class="field"><label for="waste">废弃物</label><select id="waste"><option>未补充</option><option>分类存放</option><option>混放/溢洒</option></select></div>
+      </div>
+
+        <div class="extras"><div class="chemBox">
+          <label class="custom-check" style="font-size:14px;color:#174fa5"><input type="checkbox" id="chemFocus" /> 化学品专项复查</label>
+          <p class="panel-sub">逐瓶核对标签和封盖。横向瓶签可先旋转照片，再框选标签和瓶口。同一次分析完成。</p>
+          <button type="button" class="btn btn-secondary" style="margin-top:10px;font-size:14px" id="loadDemo">载入示例 · 4 张照片和筛查清单</button>
+          <details style="margin-top:8px;font-size:13px">
+            <summary style="cursor:pointer">导入本机容器筛查清单（可选）</summary>
+            <p class="panel-sub">添加原图后，选择本机筛查工具生成的 JSON 清单。仅在此设备匹配，命中图片优先核验。未命中仍执行常规巡查。</p>
+            <input type="file" id="chemList" style="max-width:100%;margin:8px 0" accept=".json" aria-label="容器复查清单">
+            <button type="button" id="clearChemList" class="btn btn-secondary">移除清单</button>
+          </details>
+          <p id="chemStatus" class="panel-sub" role="status"></p>
+        </div>
+
+      <details class="setup" id="focusOptions"><summary>补充检查范围或关注点</summary>
+      <div class="field" style="margin-top:16px">
+        <label for="scope">台面范围 / 关注点（可选）</label>
+        <textarea maxlength="240" id="scope" placeholder="例如：只判断中央操作台，忽略背景货架。"></textarea>
+      </div>
+
+      </details>
+      </div>
+      <details class="setup" id="analyze">
+        <summary>分析设置<span id="setupLabel"></span></summary>
       <div class="mode-switch" role="group" aria-label="选择分析方式">
         <button type="button" id="groupMode" aria-pressed="true" aria-controls="groupContext groupNote">组内模型</button>
         <button type="button" id="personalMode" aria-pressed="false" aria-controls="personalPanel personalModel">使用自己的 API</button>
@@ -549,7 +560,7 @@
         <div class="field">
           <label for="depth">分析深度</label>
           <select id="depth"><option value="fast" selected>快速 · 响应优先（默认）</option><option value="std">标准 · 均衡</option><option value="deep">深度 · 高清细节</option></select>
-          <div class="depth-notice show warn" id="depthNotice">
+          <div class="depth-notice show" id="depthNotice">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.3 3.9 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
             <span>快速档长边上限为 1280 像素。符合尺寸要求时，自动放大台面和地面细节。</span>
           </div>
@@ -614,49 +625,8 @@
         </div>
       </div>
 
-      <div class="field" style="margin-top:16px">
-        <label for="files">现场图片（最多 4 张，每张 ≤ 20 MB）</label>
-        <label class="upload-zone" id="drop" for="files">
-          <input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple />
-          <span class="upload-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L8 8m4-4 4 4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-          </span>
-          <span class="upload-copy"><span class="upload-title" id="dropText">点击选择、拖入图片 / 文件夹，或 Ctrl+V 粘贴</span><span class="upload-hint">JPG / PNG / WebP · 最多 4 张 · 每张 ≤ 20 MB</span></span>
-        </label>
-        <div class="thumbs" id="thumbs"></div>
-        <p class="view-hint" id="viewHint" role="status"></p>
-        <input id="replaceFiles" type="file" accept="image/jpeg,image/png,image/webp" hidden />
-      </div>
-
-      <div class="field" style="margin-top:16px">
-        <label for="scope">台面范围 / 关注点（可选）</label>
-        <textarea maxlength="240" id="scope" placeholder="例如：只判断中央操作台，忽略背景货架。"></textarea>
-      </div>
-
-        <div style="padding:0 12px 12px;border:1px solid #cbdcf4;border-radius:10px;margin-top:12px">
-          <label class="custom-check" style="font-size:14px;color:#174fa5"><input type="checkbox" id="chemFocus" /> 化学品专项复查</label>
-          <p class="panel-sub">逐瓶核对标签和封盖。横向瓶签可先旋转照片，再框选标签和瓶口。同一次分析完成。</p>
-          <button type="button" class="btn btn-secondary" style="margin-top:10px;font-size:14px" id="loadDemo">载入示例 · 4 张照片和筛查清单</button>
-          <details style="margin-top:8px;font-size:13px">
-            <summary style="cursor:pointer">导入本机容器筛查清单（可选）</summary>
-            <p class="panel-sub">添加原图后，选择本机筛查工具生成的 JSON 清单。仅在此设备匹配，命中图片优先核验。未命中仍执行常规巡查。</p>
-            <input type="file" id="chemList" style="max-width:100%;margin:8px 0" accept=".json" aria-label="容器复查清单">
-            <button type="button" id="clearChemList" class="btn btn-secondary">移除清单</button>
-          </details>
-          <p id="chemStatus" class="panel-sub" role="status"></p>
-        </div>
-
-      <div class="section-label">现场条件</div>
-      <p class="conditions-note">「未补充」表示模型只能依据图片判断；选择具体值代表用户补充信息，结果中会单独标注证据来源。</p>
-      <div class="conditions">
-        <div class="field"><label for="ppe">人员护目</label><select id="ppe"><option>未补充</option><option>已佩戴</option><option>未佩戴</option></select></div>
-        <div class="field"><label for="chem">化学品容器</label><select id="chem"><option>未补充</option><option>已密闭标识</option><option>敞口/标识不清</option></select></div>
-        <div class="field"><label for="fire">火源与易燃物</label><select id="fire"><option>未补充</option><option>无明火</option><option>存在明火</option></select></div>
-        <div class="field"><label for="elec">电气外观</label><select id="elec"><option>未补充</option><option>正常</option><option>破损/裸露</option></select></div>
-        <div class="field"><label for="block">通道与设施</label><select id="block"><option>未补充</option><option>畅通</option><option>被占用</option></select></div>
-        <div class="field"><label for="waste">废弃物</label><select id="waste"><option>未补充</option><option>分类存放</option><option>混放/溢洒</option></select></div>
-      </div>
-
+      </details>
+      <p id="usageNote"></p>
       <label class="custom-check"><input type="checkbox" id="reuse" checked /> 相同图片和设置可复用本页最近 10 分钟的报告</label>
       <div class="actions">
         <button class="btn btn-primary" id="run" disabled>
@@ -674,7 +644,7 @@
 
     <section class="panel result-panel" id="results">
       <div class="panel-head">
-        <span class="step-badge">02</span>
+        <span class="step-badge">04</span>
         <div><h2>结构化分析结果</h2><p class="panel-sub">标框仅供参考，可能偏离实际位置。请结合整张原图和现场情况复核六类风险。</p></div>
       </div>
       <div class="result-toolbar">
@@ -701,12 +671,12 @@
     </section>
   </div>
   <section id="twin" class="panel">
-    <div class="panel-head"><span class="step-badge">03</span><div><h2>数字孪生与风险推演</h2>
+    <div class="panel-head"><span class="step-badge">05</span><div><h2>数字孪生与风险推演</h2>
       <p class="panel-sub">Blender 演示使用示例工程。Seedance 视频使用你选择的现场照片，画面仅供演示。</p></div></div>
     <div class="twin-grid">
       <div>
-        <video controls playsinline preload="none" poster="./twin/start.png" src="./twin/demo.mp4" aria-label="实验室通道推演演示"></video>
-        <img id="twinFrame" hidden alt="推演关键帧">
+        <video controls playsinline preload="none" data-preview="./twin/start.webp" src="./twin/demo.mp4" aria-label="实验室通道推演演示"></video>
+        <img id="twinFrame" width="1152" height="648" hidden alt="推演关键帧">
         <div class="twin-row" id="twinSteps">
           <button class="btn btn-secondary" aria-pressed="true" data-frame="demo">演示视频</button>
           <button class="btn btn-secondary" data-frame="start">基准</button>
@@ -787,7 +757,8 @@
     <button class="btn btn-primary" id="regionSave" type="button">确认选区</button>
   </div>
 </dialog>
-<script src="./teams.js?v=avatar1"></script>
-<script src="./app.js?v=avatar1"></script>
+<script src="./teams.js?v=studio1"></script>
+<script src="./app.js?v=studio1"></script>
+<script src="./report-ui.js?v=1"></script>
 </body>
 </html>

@@ -1,0 +1,100 @@
+:root{--surface:#f6f9ff;--muted:#52647d;--radius:16px;--stroke:#dce6f5;--lift:0 8px 24px -12px #19386630;--offset:124px}
+body{background:linear-gradient(#f7faff,#eef4fc);font-variant-numeric:tabular-nums}
+:focus-visible,.upload-zone:focus-within{outline:3px solid #184fbd;outline-offset:3px}
+#analysis,#input,#conditions,#analyze,#results,#twin{scroll-margin-top:var(--offset)}
+.site-header{background:#fffe;box-shadow:0 2px 12px #24488006}
+.header-inner,.steps>div,#workspace{max-width:1440px;padding-inline:28px}
+.header-inner{padding-block:10px;min-height:64px}
+.brand-mark{width:40px;height:40px;flex-basis:40px}
+.brand-copy{flex-direction:column-reverse;gap:3px}
+.brand-copy strong{font-size:17px}
+.top-nav a[aria-current]{color:#174ab0;background:#edf4ff}
+.steps{border-top:1px solid #edf2f9}
+.steps>div{display:flex;align-items:center;gap:6px;min-height:44px;margin:auto}
+.steps a,#backLogin,#showPass{font-weight:600;font-size:14px;cursor:pointer;color:#455b7d;text-decoration:none;padding:5px 10px;border-radius:8px;white-space:nowrap}
+.steps a[aria-current]{color:#fff;background:#122442}
+.steps a:not([aria-current]):hover{background:#eaf2ff}
+#quickQuota{margin-left:auto;font-size:14px;color:#295197}
+#backLogin,#showPass{background:#eff5ff;border:1px solid #dce7fc;color:#164ab0}
+#backLogin{margin-left:auto}
+#showPass{margin-top:8px}
+#backLogin[hidden],.entry .steps,body:has(#backLogin:not([hidden])) .status-pill{display:none}
+#entryStatus #accountMsg:not(:empty){color:#972d22;padding:10px;background:#fff2ef;border-radius:8px}
+#workspace{padding-block:18px 48px}
+#analysis{grid-template-columns:1fr auto;gap:20px;padding:26px 30px;border-radius:20px;background:linear-gradient(112deg,#102658,#17499f 56%,#087e99);box-shadow:var(--lift)}
+#analysis h1{font-size:clamp(25px,2.25vw,34px);line-height:1.23;margin-bottom:10px}
+.hero-copy p{margin:0;font-size:14px;color:#edf8ff}
+.metrics{display:flex;position:relative;gap:30px;z-index:1;text-align:center;font-size:14px;color:#e3f8ff}
+.metrics b{display:block;font-size:26px;color:white;line-height:1.4}
+.workspace{margin-top:20px;gap:20px}
+.panel{box-shadow:var(--lift);border:1px solid var(--stroke);border-radius:var(--radius);padding:20px}
+.panel-head{margin-bottom:14px;align-items:center;gap:12px}
+.panel-head h2{font-size:18px;color:#112952}
+.panel-sub,.upload-hint,#usageNote,.conditions .field label,.custom-check{font-size:14px;line-height:1.55}
+.step-badge{height:34px;width:34px;border-radius:11px}
+#conditions{margin-top:20px}
+#drop{padding:18px;min-height:124px;justify-content:center;border-radius:12px;background:#f7faff;border:2px dashed #b8d1f4}
+#drop:hover{border-color:#3065cf}
+#drop:after{display:none}
+#drop input{width:100%;height:100%}
+#drop>span{pointer-events:none}
+.chooseFile{background:#e9f2ff;border:1px solid #cfe0fb;color:#174ab0;padding:8px 12px;border-radius:9px;font-size:14px;font-weight:650;white-space:nowrap}
+.conditions{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.conditions .field{background:none;border:0;padding:0}
+.conditions select{font-size:14px;border:1px solid #cfdaeb;height:40px}
+.chemBox,.setup{border:1px solid var(--stroke);border-radius:12px;padding:10px 14px;background:var(--surface);margin-top:12px;font-size:14px}
+.chemBox .custom-check,.input-panel>.custom-check{margin:0}
+.chemBox:not(:has(#chemFocus:checked))>p,.chemBox:not(:has(#chemFocus:checked))>details,.chemBox:not(:has(#chemFocus:checked))>#loadDemo,.chemBox:not(:has(#chemFocus:checked))>label+p{display:none}
+.chemBox .custom-check{flex-direction:row-reverse;justify-content:space-between;cursor:pointer}
+#chemFocus{appearance:none;width:38px;height:22px;border-radius:20px;background:radial-gradient(circle at 11px 11px,white 8px,transparent 9px),#8092ac;cursor:pointer}
+#chemFocus:checked{background:radial-gradient(circle at 27px 11px,white 8px,transparent 9px),#245ad5}
+.setup>summary{cursor:pointer;color:#193f79;font-weight:650;line-height:24px}
+#setupLabel{float:right;max-width:57%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#345c98;font-weight:500}
+#usageNote{margin:10px 0;color:#485d7b}
+.input-panel>.actions{margin-top:12px}
+#run{flex:1;min-height:46px}
+#twinFrame,#twin video{width:100%;height:auto;object-fit:contain}
+@media(max-width:1080px){
+  .metrics{gap:18px}
+  .header-inner .status-pill{display:none}
+  .workspace{grid-template-columns:1fr}
+}
+@media(max-width:900px){
+  .top-nav,.header-inner:has(#accountCorner:not([hidden])) .top-nav{display:none}
+  .header-inner,.steps>div,#workspace{padding-inline:16px}
+  .metrics{gap:12px}
+}
+@media(max-width:760px){
+  :root{--offset:118px}
+  .entryArt,#quickQuota{display:none}
+  .entryCard{display:block;max-width:480px}
+  .header-inner{min-height:58px;gap:6px;padding-block:8px}
+  .brand{gap:8px}
+  .brand-copy strong{font-size:16px}
+  .steps>div{gap:2px;justify-content:space-between;padding-inline:10px}
+  .steps a{padding:6px clamp(3px,1.35vw,10px);font-size:13px}
+  #workspace{padding:12px}
+  #analysis{grid-template-columns:1fr;padding:20px 18px;gap:20px;border-radius:var(--radius)}
+  #analysis h1{font-size:clamp(20px,5.6vw,25px);text-wrap:initial}
+  .hero-copy p,.metrics{font-size:13px}
+  .metrics{justify-content:flex-start;gap:26px;text-align:left}
+  .metrics b{font-size:20px}
+  .workspace{margin-top:12px}
+  .panel{padding:15px}
+  .conditions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .conditions select{height:44px}
+  #drop{flex-direction:column;text-align:center;gap:10px;padding:16px 8px}
+  #drop .upload-icon{display:none}
+  #dropText{font-size:14px}
+  #setupLabel{max-width:53%}
+  .setup>summary{padding-block:4px}
+  .btn{min-height:44px}
+}
+@media(min-width:761px){
+  .extras:not(:has(details[open],#chemFocus:checked)){display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .input-panel .actions{margin-top:8px}
+  #analysis{padding-block:22px}
+  #conditions{margin-top:16px}
+  .chemBox,.setup{padding:8px 12px;margin-top:10px}
+  .input-panel .custom-check{font-size:14px}
+}

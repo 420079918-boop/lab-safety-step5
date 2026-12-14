@@ -92,7 +92,7 @@
     setStatus(personal?'填写个人接口、模型 ID 和密钥后即可分析。':verified?'组内模型已授权。':'请登录并确认组内模型权限。');
   }
   modes[0].onclick=()=>{
-    if(!token&&personal){$('forgetApi').click();switchMode(false);signOut();return;}
+    if(!token&&personal){returnToLogin();return;}
     switchMode(false);
   };
   modes[1].onclick=()=>switchMode(true);
@@ -151,6 +151,8 @@
     catch{throw Error('个人模型未返回完整的六类风险报告，请确认模型支持图片和 JSON 输出。');}
   }
   function quota(result){
+    $('quota').dataset.balance=result.personalRemaining+' / '+result.personalLimit;
+    updateSummary();
     $('quota').textContent='今日个人剩余 '+result.personalRemaining+' / '+result.personalLimit+' 次，已用 '+result.personalUsed+' 次。北京时间零点重置。';
   }
   async function groupRequest(path,data,signal,files=[]){
@@ -225,6 +227,7 @@
     $('entryHeading').textContent=create?'创建组内账号':'登录工作台';
     $('enterBtn').textContent=create?'注册并进入工作台':'登录并进入工作台';
     $('repeatField').hidden=!create;$('repeatPass').required=create;
+    if($('password').type==='text')$('showPass').onclick();
     $('password').autocomplete=create?'new-password':'current-password';
     $('password').value=$('repeatPass').value=$('accountMsg').textContent='';
   }
@@ -244,7 +247,34 @@
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&!accountPanel.hidden){accountMenu(false);avatar.focus();}
   });
+  function returnToLogin(){
+    if(controller||testing||verifying)return;
+    $('forgetApi').click();
+    switchMode(false);
+    selectEntry(false);
+    showPage(false);
+  }
+  $('backLogin').onclick=returnToLogin;
+  document.querySelector('.brand').onclick=event=>{
+    event.preventDefault();
+    if(!token&&personal)returnToLogin();
+    else window.scrollTo({top:0});
+  };
+  $('showPass').onclick=()=>{
+    const show=$('password').type==='password';
+    for(const el of [$('password'),$('repeatPass')])el.type=show?'text':'password';
+    $('showPass').textContent=show?'隐藏密码':'显示密码';
+    $('showPass').setAttribute('aria-pressed',String(show));
+  };
   function showPage(work){
+    if($('password').type==='text')$('showPass').onclick();
+    $('backLogin').hidden=!work||!!token;
+    $('groupMode').textContent=token?'组内模型':'登录使用组内模型';
+    try{
+      if(work&&!token)sessionStorage.setItem('guestMode','1');
+      else sessionStorage.removeItem('guestMode');
+    }catch{}
+    if(work){$('analyze').open=false;activeSection('#input');}
     accountMenu(false);corner.hidden=!work||!token;
     if(!work){
       personal=false;modes.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===0)));
@@ -266,6 +296,7 @@
     $('adminPanel').close();$('adminStatus').textContent='';$('adminCap').value='';
     $('users').replaceChildren();$('openAdmin').hidden=$('profile').hidden=true;$('signIn').hidden=false;
     plan.value='step-5,deepseek-v4-pro';preset();catalog();$('signIn').reset();$('changePassword').reset();$('changeBox').open=false;
+    delete $('quota').dataset.balance;
     showSaved();$('quota').textContent='登录后查看每日额度，北京时间零点重置。';$('accountMsg').textContent='';
     $('clear').click();setStatus('请登录组内账号。');selectEntry(false);showPage(false);
   }
@@ -334,7 +365,7 @@
     const u=await request('me',{team:id});
     if(id!==teamId&&!u.allowed)throw Error('尚未加入这个小组。');
     const change=id!==teamId;
-    if(change){
+    if(change&&currentUser){
       resetArk();$('clear').click();$('users').replaceChildren();$('adminCap').value='';
     }
     teamId=id;teamName=u.teamName;currentUser=u.name;isAdmin=u.admin;verified=u.allowed;hasArk=false;
@@ -346,6 +377,7 @@
     $('sharingHint').textContent=verified?'提交后，本组成员可查看和下载原图、报告及视频。':'点击右上角头像，创建小组或申请加入。';
     $('adminTitle').textContent=teamName+' · 入组审批与额度';
     $('identity').textContent=u.name+' · '+(verified?teamName+(isAdmin?' · 管理员':' · 组员'):'请选择或创建小组');
+    delete $('quota').dataset.balance;
     $('quota').textContent='';
     setStatus(verified?'当前小组 · '+teamName:'创建小组或申请加入，也可切换到个人 API。');
     if(!verified){
@@ -411,10 +443,16 @@
     await finishLogin(result);
     if(warning)$('accountMsg').textContent=warning;
   });
+  for(const input of $('signIn').querySelectorAll('input')){
+    input.addEventListener('invalid',()=>input.setAttribute('aria-invalid','true'));
+    input.addEventListener('input',()=>input.removeAttribute('aria-invalid'));
+  }
   $('signIn').onsubmit=e=>{e.preventDefault();enter(registering?'register':'login')};
   $('register').onclick=()=>selectEntry(true);
   $('loginTab').onclick=()=>selectEntry(false);
   $('guest').onclick=()=>{$('signIn').reset();selectEntry(false);switchMode(true);showPage(true)};
+  let resumeGuest=false;
+  try{resumeGuest=sessionStorage.getItem('guestMode')==='1'&&location.hash!=='#login';}catch{}
   showPage(false);
   $('logout').onclick=()=>act(async()=>{try{await request('logout')}finally{signOut()}});
   $('refreshUser').onclick=()=>act(refresh);
@@ -480,7 +518,19 @@
     resultEl.classList.add('placeholder');
     resultEl.innerHTML='<div class="empty-state"><div class="empty-visual"><span class="ring"></span><span class="ring"></span><span class="ring"></span><span class="core"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.4c0 4.5 3.2 7.7 7.5 9.6 4.3-1.9 7.5-5.1 7.5-9.6V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg></span></div><h3>等待分析素材</h3><p>上传现场图片并开始分析后，六类风险的判断依据与处置建议会显示在这里。</p></div>';
   }
+  function updateSummary(){
+    const depth=depthSel.selectedOptions[0].textContent.split(' · ')[0];
+    const mode=personal?'个人 API':verified?modelNames(modelList())||'未配置识图模型':'组内模型';
+    $('setupLabel').textContent=mode+' · '+depth;
+    $('quickQuota').textContent=personal?'个人 API':verified&&$('quota').dataset.balance?'今日剩余 '+$('quota').dataset.balance+' 次':'';
+    $('usageNote').textContent=personal?
+      (endpoint.value.trim()&&apiKey.value.trim()&&modelId.value.trim()?'使用个人 API 计费。':'请展开分析设置，填写个人接口、模型和密钥。'):
+      verified?teamName+' · 每次提交扣 1 次，原图和结果对组员可见。':'点击右上角头像创建小组或申请加入，也可在分析设置使用个人 API。';
+  }
   function updateRunState(){
+    updateSummary();
+    runBtn.setAttribute('aria-busy',String(!!controller));
+    $('backLogin').disabled=!!controller||verifying||testing;
     const ready=images.length>0 && images.every(function(item){return item.status==='ready';});
     const configured=personal?!!(endpoint.value.trim()&&apiKey.value.trim()&&modelId.value.trim()):verified&&!!picks[0].value;
     runBtn.disabled=controller?false:!(ready&&configured&&!testing&&!verifying);
@@ -496,6 +546,8 @@
 
   function updateDepthNotice(){
     const depth=depthSel.value;
+    $('depthNotice').classList.toggle('warn',depth==='deep');
+    updateSummary();
     $('depthNotice').querySelector('span').textContent='整图长边上限 '+vision.profiles[depth].edge+' 像素。'+
       (depth==='fast'?'横图优先检查台面和地面，竖图分上下查看。':'单张高清图可加看搁架或画面中部。')+'上传后可框选细节。';
     updateViews();
@@ -643,7 +695,7 @@
 
   function chemistryTarget(){
     const hits=matched();
-    if(!$('chemFocus').checked&&!hits.length)return '';
+    if(!$('chemFocus').checked)return '';
     const which=hits.length?'优先图'+hits.join('、'):'全部图片';
     return which+'，逐瓶核对瓶签原文和盖体。对照整图与局部的字母大小写、数字及下标，有歧义只记可读片段并待核验。区分独立盖体与裸露瓶口，留意漏斗或管线周围空隙、试剂瓶叠放及标签破损。普通烧杯敞口不单独报警。';
   }
@@ -839,7 +891,8 @@
 
   depthSel.addEventListener('change',function(){updateDepthNotice();});
 
-  $('clear').addEventListener('click',function(){
+  $('clear').addEventListener('click',event=>{
+    if(event.isTrusted&&(images.length||lastResult||controller)&&!confirm('清空本页照片、现场条件和分析结果？'))return;
     if(controller){controller.abort();generation++;controller=null;runBtn.innerHTML=runLabel;}
     images.forEach(releaseItem);lastRun=null;reports.clear();
     filesInput.value='';replaceInput.value='';images=[];dragIndex=null;replaceIndex=null;renderThumbs();
@@ -1114,13 +1167,19 @@
     }
   };
   const twinVideo=document.querySelector('#twin video');
+  const lazyPoster=new IntersectionObserver(entries=>{
+    if(!entries[0].isIntersecting)return;
+    twinVideo.poster=twinVideo.dataset.preview;
+    lazyPoster.disconnect();
+  });
+  lazyPoster.observe(twinVideo);
   for(const button of document.querySelectorAll('#twinSteps button')){
     button.onclick=()=>{
       const frame=button.dataset.frame;
       twinVideo.pause();
       twinVideo.hidden=frame!=='demo';
       $('twinFrame').hidden=frame==='demo';
-      if(frame!=='demo')$('twinFrame').src='./twin/'+(frame==='restore'?'start':frame)+'.png';
+      if(frame!=='demo')$('twinFrame').src='./twin/'+(frame==='restore'?'start':frame)+'.webp';
       for(const option of $('twinSteps').children)option.setAttribute('aria-pressed',String(option===button));
       $('twinWidth').textContent={
         demo:'通道净宽　1.40 米 → 0.87 米 → 1.40 米',
@@ -1233,7 +1292,39 @@
       '若没有打开新页面，请点「直接打开即梦视频页」。';
   };
   updateShot();syncFrame();
+  const steps=[...document.querySelectorAll('.steps a')];
+  const navLinks=[...document.querySelectorAll('.top-nav a')];
+  function markCurrent(links,hash){
+    for(const link of links){
+      if(link.hash===hash)link.setAttribute('aria-current','location');
+      else link.removeAttribute('aria-current');
+    }
+  }
+  function activeSection(hash){
+    const section=['#results','#twin'].includes(hash)?hash:'#analysis';
+    markCurrent(navLinks,section);
+    markCurrent(steps,hash==='#analysis'?'#input':hash);
+  }
+  for(const link of [...steps,...navLinks]){
+    link.addEventListener('click',()=>{
+      if(link.hash==='#analyze')$('analyze').open=true;
+      activeSection(link.hash);
+    });
+  }
+  $('input').addEventListener('focusin',e=>{
+    activeSection(e.target.closest('.conditions')?'#conditions':e.target.closest('.setup,.actions')?'#analyze':'#input');
+  });
+  $('results').addEventListener('focusin',()=>activeSection('#results'));
+  $('twin').addEventListener('focusin',()=>activeSection('#twin'));
+  activeSection('#input');
+  $('analyze').addEventListener('change',updateSummary);
+  window.addEventListener('beforeunload',e=>{
+    if(controller||arkBusy){e.preventDefault();e.returnValue=true;}
+  });
+  window.addEventListener('offline',()=>setStatus('网络已断开，请检查网络连接。'));
+  window.addEventListener('online',()=>setStatus('网络已恢复。'));
   updateDepthNotice();updateRunState();
+  if(resumeGuest)$('guest').click();
   deviceStore('get').then(record=>{
     if(!record||token||savedDevice)return;
     if(record.expires<=Date.now())return clearSaved();

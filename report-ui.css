@@ -1,0 +1,45 @@
+#results .panel-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+#results .panel-head h2{font-size:18px;margin:0 auto 0 0}
+#results .panel-head>div:not(.actions){flex-basis:100%}
+#results .panel-head .step-badge,#results .result-toolbar[hidden],#results .filtered{display:none}
+#results .actions{display:flex;gap:6px;margin:0;flex-wrap:wrap}
+#results .actions .btn{font-size:14px;min-height:36px;padding:6px 10px;border-radius:9px;white-space:nowrap;flex:none}
+#results .result-toolbar{margin:0 0 14px}
+#results .legend{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#results .risk{--status-color:#b91c1c}
+#results .pending{--status-color:#a04b00}
+#results .none{--status-color:#007369}
+#results .unknown{--status-color:#52627b}
+#results .legend button{background:#fff;color:#475569;border:1px solid #dbe5f4;padding:10px;border-radius:12px;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+#results .legend button:disabled{cursor:default;background:#f7faff}
+#results .legend strong{display:block;color:var(--status-color);font-size:22px;line-height:1.3;font-variant-numeric:tabular-nums}
+#results .legend button[aria-pressed=true],#results .legend button:enabled:hover{border-color:var(--status-color);box-shadow:inset 0 0 0 1px var(--status-color);background:#f8faff}
+#results .finding{border-left:4px solid var(--status-color);background:white;box-shadow:none}
+#results .finding h4{min-height:44px;margin:-6px 0 2px;cursor:default}
+#results .finding h4[role=button]{cursor:pointer}
+#results :focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+#result{min-height:0;padding:0;border:0;background:transparent}
+#result .empty-state,#result.is-loading{min-height:252px;padding:16px;border:1px dashed #c4d6ed;background:#f7faff;border-radius:14px}
+#result .empty-state p{font-size:14px;color:#475569}
+#result .empty-visual{zoom:.72}
+@media(min-width:1081px){
+  #results{position:sticky;top:128px;max-height:calc(100dvh - 144px);overflow:auto;overscroll-behavior:contain;align-self:start}
+}
+@media(max-width:540px){
+  #results .legend{gap:4px}
+  #results .legend button{text-align:center;font-size:13px;padding:6px 0}
+  #results .actions .btn,#results .locate-btn{min-height:44px}
+}
+@media print{
+  body:has(#result .finding) > :not(#workspace),
+  #workspace > :not(.workspace),.workspace > :not(#results),
+  #results .actions,#results .locate-btn,#raw{display:none!important}
+  body,#workspace,.workspace,#results,#result{background:white!important;color:black!important;box-shadow:none!important;animation:none!important}
+  #workspace .workspace,#workspace #results{display:block!important;position:static!important;margin:0;padding:0;width:100%;max-height:none;overflow:visible;border:none}
+  #results .finding.filtered{display:block}
+  #results .finding,#results .summary,#results .evidence-card{break-inside:avoid}
+  #results .legend button{border:1px solid #bbb!important;box-shadow:none!important}
+  #results h2{font-size:20pt}
+  #results h2::before{content:'实验室安全分析 · '}
+  #results .finding p,#results .summary{color:black}
+}
