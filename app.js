@@ -528,6 +528,7 @@
       verified?teamName+' · 每次提交扣 1 次，原图和结果对组员可见。':'点击右上角头像创建小组或申请加入，也可在分析设置使用个人 API。';
   }
   function updateRunState(){
+    syncScan();
     updateSummary();
     runBtn.setAttribute('aria-busy',String(!!controller));
     $('backLogin').disabled=!!controller||verifying||testing;
@@ -632,13 +633,69 @@
     lastResult=null;lastRun=null;rawEl.textContent='';rawEl.style.display='none';$('download').disabled=true;renderEmpty();
   }
 
+  let scanWorker=null,scanBatch=[],scanHits=[],scanTimer;
+  function stopScan(message=''){
+    clearTimeout(scanTimer);
+    scanWorker?.terminate();
+    scanWorker=null;
+    scanBatch=[];scanHits=[];
+    $('localScan').textContent='本机筛查容器';
+    $('scanNote').textContent=message;
+    $('applyScan').hidden=true;
+  }
+  function syncScan(){
+    const ready=images.length>0&&images.every(item=>item.status==='ready');
+    if(scanBatch.length&&(!ready||scanBatch.length!==images.length||
+        scanBatch.some((file,i)=>images[i].file!==file)||controller&&scanWorker))stopScan();
+    $('localScan').disabled=!ready||!!controller;
+    $('applyScan').disabled=!!controller;
+  }
+  $('localScan').onclick=()=>{
+    if(scanWorker){stopScan('已停止筛查。');return;}
+    if(controller||!images.length||images.some(item=>item.status!=='ready'))return;
+    stopScan('正在加载本机模型…');
+    scanBatch=images.map(item=>item.file);
+    const failed=()=>stopScan('筛查未完成。请检查网络或使用新版桌面浏览器，也可直接勾选专项复查。');
+    try{
+      const worker=scanWorker=new Worker('./local-v02/screen.mjs',{type:'module'});
+      $('localScan').textContent='停止筛查';
+      scanTimer=setTimeout(failed,180000);
+      worker.onerror=()=>{if(worker===scanWorker)failed();};
+      worker.onmessage=({data})=>{
+        if(worker!==scanWorker)return;
+        if(data.failed)return failed();
+        if(!data.hits){
+          $('scanNote').textContent='本机筛查中 · '+(data.index+1)+' / '+scanBatch.length;
+          return;
+        }
+        clearTimeout(scanTimer);
+        worker.terminate();scanWorker=null;
+        scanHits=data.hits;
+        $('localScan').textContent='重新筛查';
+        $('scanNote').textContent=scanHits.length?'图 '+scanHits.join('、')+' 可能有容器。建议核对瓶签和瓶口，不能据此认定违规。':'未筛出明显容器，仍需人工核对。';
+        $('applyScan').hidden=!scanHits.length;
+      };
+      worker.postMessage(scanBatch);
+    }catch{failed();}
+  };
+  $('applyScan').onclick=()=>{
+    syncScan();
+    if(controller||!scanHits.length)return;
+    images.forEach((item,i)=>item.scanFile=scanHits.includes(i+1)?item.file:null);
+    $('chemFocus').checked=true;
+    $('applyScan').hidden=true;
+    $('scanNote').textContent='';
+    screeningNote();resetReport();updateRunState();
+  };
   let bottleHashes=null, listVersion=0;
-  const matched=()=>images.flatMap((item,i)=>bottleHashes?.has(item.bottleHash)?[i+1]:[]);
+  const matched=()=>images.flatMap((item,i)=>(item.scanFile===item.file||bottleHashes?.has(item.bottleHash))?[i+1]:[]);
+  $('chemFocus').addEventListener('change',screeningNote);
   function screeningNote(){
     const hit=matched();
-    $('chemStatus').textContent=bottleHashes?(hit.length?'本机筛查建议复查图 '+hit.join('、')+' 的瓶签和瓶口。仅作线索。':'当前图片未匹配。仍须核对现场。'):'';
+    $('chemStatus').textContent=(hit.length||bottleHashes)?(hit.length?($('chemFocus').checked?'已加入专项复查，优先核对图 ':'勾选专项复查可优先核对图 ')+hit.join('、')+' 的瓶签和瓶口。仅作线索。':'当前图片未匹配。仍须核对现场。'):'';
   }
   function forgetList(){
+    stopScan();images.forEach(item=>item.scanFile=null);
     listVersion++;bottleHashes=null;$('chemList').value='';screeningNote();resetReport();
   }
   $('clearChemList').onclick=forgetList;
@@ -726,6 +783,7 @@
     }finally{URL.revokeObjectURL(source);}
   }
   function renderThumbs(){
+    syncScan();
     screeningNote();
     thumbsEl.innerHTML='';
     images.forEach(function(item,index){

@@ -2,13 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.14-studio1" />
+<meta name="version" content="2026.12.15-container1" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
 <title>实验室安全分析工作台 · 组内与个人 API</title>
 <meta name="referrer" content="no-referrer" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https:; media-src 'self' https:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https:; media-src 'self' https:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
 <link rel="icon" href="./twin/tongji.png" />
 <script src="./vision.js?v=chem3"></script>
 <style>
@@ -304,6 +304,7 @@
   #regionBox::before,#regionBox::after{content:'';position:absolute;width:9px;height:9px;background:white;border:1px solid #0369a1;border-radius:2px}
   #regionBox::before{top:-5px;left:-5px}#regionBox::after{bottom:-5px;right:-5px}
   #regionHelp{font-size:14px;color:#075985;margin:10px 0 14px}
+  #applyScan[hidden]{display:none}#applyScan{font-size:14px;margin-top:6px}
   #regionReset{margin-right:auto}#regionReset[hidden]{display:none}
   @media(max-width:540px){.detail-dialog{padding:16px}.detail-dialog .actions .btn{flex:initial;padding-inline:10px}.detail-dialog h2{font-size:18px}}
 #adminPanel[hidden],#groupPanel [hidden]{display:none}
@@ -532,12 +533,18 @@
         <div class="extras"><div class="chemBox">
           <label class="custom-check" style="font-size:14px;color:#174fa5"><input type="checkbox" id="chemFocus" /> 化学品专项复查</label>
           <p class="panel-sub">逐瓶核对标签和封盖。横向瓶签可先旋转照片，再框选标签和瓶口。同一次分析完成。</p>
+          <div style="margin:10px 0">
+            <button type="button" class="btn btn-secondary" style="font-size:14px" id="localScan" disabled>本机筛查容器</button>
+            <p class="panel-sub">首次约下载 56 MB，仅在浏览器查找疑似容器。筛查不上传照片、不扣次数，可能误报或漏报。</p>
+            <p class="panel-sub" id="scanNote" role="status"></p>
+            <button type="button" class="btn btn-secondary" id="applyScan" hidden>加入本次专项复查</button>
+          </div>
           <button type="button" class="btn btn-secondary" style="margin-top:10px;font-size:14px" id="loadDemo">载入示例 · 4 张照片和筛查清单</button>
           <details style="margin-top:8px;font-size:13px">
             <summary style="cursor:pointer">导入本机容器筛查清单（可选）</summary>
             <p class="panel-sub">添加原图后，选择本机筛查工具生成的 JSON 清单。仅在此设备匹配，命中图片优先核验。未命中仍执行常规巡查。</p>
             <input type="file" id="chemList" style="max-width:100%;margin:8px 0" accept=".json" aria-label="容器复查清单">
-            <button type="button" id="clearChemList" class="btn btn-secondary">移除清单</button>
+            <button type="button" id="clearChemList" class="btn btn-secondary">清除清单及筛查结果</button>
           </details>
           <p id="chemStatus" class="panel-sub" role="status"></p>
         </div>
@@ -758,7 +765,7 @@
   </div>
 </dialog>
 <script src="./teams.js?v=studio1"></script>
-<script src="./app.js?v=studio1"></script>
+<script src="./app.js?v=container1"></script>
 <script src="./report-ui.js?v=1"></script>
 </body>
 </html>

@@ -1,0 +1,13 @@
+本机容器筛查 v0.2
+
+container.onnx uses the DINOv2 ViT-S/14 weights by Meta AI
+https://github.com/facebookresearch/dinov2
+Apache License 2.0, see dino-license.txt.
+Changes: fixed 448 pixel input, pooled features, locally trained binary
+classifier, ONNX conversion and reduced-precision weight storage.
+ONNX Runtime Web 1.22.0, Microsoft Corporation, MIT License.
+See LICENSE and ThirdPartyNotices.txt.
+
+模型用 152 张训练图的 AI 初标学习整图是否可能含试剂瓶、样品瓶或废液容器。
+只提供优先核查图号，不判断瓶内物质、是否违规或现场安全。
+无需登录模型服务，用户主动点击才下载运行。关闭或清空页面后不保留筛查记录。
