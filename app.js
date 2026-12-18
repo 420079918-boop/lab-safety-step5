@@ -1330,6 +1330,7 @@
     };
   }
   function resetArk(){
+    closeVideoConfirm();
     ++arkVersion;clearTimeout(arkTimer);arkTask=null;arkBusy=false;
     $('arkPanel').hidden=true;$('webChoice').open=true;
     $('arkCheck').hidden=true;$('arkStatus').textContent='';
@@ -1386,17 +1387,52 @@
     }
   }
   $('arkCheck').onclick=pollArk;
-  $('arkCreate').onclick=async()=>{
+  const videoConfirm=$('videoConfirm');
+  let videoDraft=null;
+  function closeVideoConfirm(){
+    videoDraft=null;
+    if(videoConfirm.open)videoConfirm.close();
+    $('videoStill').removeAttribute('src');
+    $('videoPrompt').textContent='';
+    $('videoCost').textContent='';
+  }
+  videoConfirm.oncancel=closeVideoConfirm;
+  $('videoCancel').onclick=closeVideoConfirm;
+  $('videoDream').href=$('dreamWeb').href;
+  function showVideoProgress(message){
+    const status=$('arkStatus');
+    status.textContent=message;
+    status.focus({preventScroll:true});
+    status.scrollIntoView({block:'center'});
+  }
+  $('arkCreate').onclick=()=>{
     enableClip();
-    if($('arkCreate').disabled)return;
-    const data={image:$('clipPreview').src,prompt:$('shotText').value.trim()};
+    if($('arkCreate').disabled||videoConfirm.open)return;
     const selected=images.find(item=>item.dataUrl===frameSource&&item.status==='ready');
-    if(!selected)return;
+    if(!selected)return showVideoProgress('请重新选择一张现场照片。');
+    const data={image:$('clipPreview').src,prompt:$('shotText').value.trim()};
+    videoDraft={selected,data,source:frameSource,team:teamId,version:arkVersion};
+    $('videoStill').src=data.image;
+    $('videoPrompt').textContent=data.prompt;
+    $('videoCost').textContent='确认后将首帧和提示词发给火山方舟，按本组 API 计费。原图和视频任务对「'+teamName+'」全组可见，提交后即使生成失败也可能扣次。';
+    videoConfirm.showModal();
+    videoConfirm.scrollTop=0;
+  };
+  $('videoSubmit').onclick=async()=>{
+    if(!videoConfirm.open||!videoDraft||arkBusy||arkTask)return;
+    const {selected,data,source,team,version:draftVersion}=videoDraft;
+    closeVideoConfirm();
+    enableClip();
+    if($('arkCreate').disabled||team!==teamId||draftVersion!==arkVersion||
+       !images.includes(selected)||source!==frameSource||selected.dataUrl!==source||
+       data.prompt!==$('shotText').value.trim()||data.image!==$('clipPreview').src){
+      showVideoProgress('照片、提示词或小组已变化，请重新确认生成。');
+      return;
+    }
     const original=selected.original||selected.file;
-    if(!confirm('确认将所选照片和提示词发给火山方舟？原图和视频任务将共享给「'+teamName+'」的全部成员。生成 5 秒视频将产生 API 费用，提交占用个人额度 1 次，失败也可能占用额度。'))return;
     resetArk();$('arkPanel').hidden=false;$('webChoice').open=false;
     const version=arkVersion;
-    arkBusy=true;enableClip();$('arkStatus').textContent='正在提交，请勿重复操作。';
+    arkBusy=true;enableClip();showVideoProgress('正在提交给火山方舟，请勿重复操作。');
     try{
       const result=await groupRequest('video',data,AbortSignal.timeout(120000),[original]);
       if(version!==arkVersion)return;

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.18-photo2" />
+<meta name="version" content="2026.12.18-video3" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
@@ -294,6 +294,12 @@
   .view-hint:empty{display:none}
   .detail-dialog{margin:auto;border:0;border-radius:20px;padding:22px;width:min(850px,94vw);box-sizing:border-box;max-height:94dvh;color:#172554;background:white;box-shadow:0 24px 90px #0f172a59}
   .detail-dialog::backdrop{background:rgba(15,23,42,.68)}
+  #videoConfirm{width:min(490px,94vw);overflow:auto}
+  #videoStill{display:block;width:100%;height:min(26dvh,200px);object-fit:contain;background:#f1f5f9;border-radius:12px;margin:12px 0}
+  #videoPrompt{white-space:pre-wrap;overflow-wrap:anywhere;max-height:15dvh;overflow:auto}
+  #videoConfirm footer{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+  #videoConfirm a{display:inline-block;color:#1d4ed8;font-size:14px;margin-top:14px}
+  #arkStatus:not(:empty){padding:12px;border-radius:10px;background:#eff6ff;color:#1e408a;overflow-wrap:anywhere}
   .detail-dialog h2{margin:0;font-size:20px}
   .detail-dialog p{font-size:15px;color:#475569;margin:6px 0 12px;line-height:1.6}
   .detail-dialog .actions{justify-content:flex-end;margin:0;gap:8px}
@@ -710,10 +716,10 @@
         <div id="arkPanel" hidden>
           <p class="panel-sub">本组成员可用 · 方舟 Seedance 2.0 Fast · 720p · 5 秒。发送预览图和提示词，原图与视频记录对本组成员可见，按本组方舟 API 计费，每次提交占用个人额度 1 次。请先遮挡人脸和敏感信息。</p>
           <div class="twin-row">
-            <button type="button" class="btn btn-primary" id="arkCreate" disabled>直接生成视频 · 5 秒</button>
+            <button type="button" class="btn btn-primary" id="arkCreate" aria-haspopup="dialog" disabled>直接生成视频 · 5 秒</button>
             <button type="button" class="btn btn-secondary" id="arkCheck" hidden>刷新进度</button>
           </div>
-          <p class="panel-sub" id="arkStatus" role="status"></p>
+          <p class="panel-sub" id="arkStatus" role="status" tabindex="-1"></p>
           <video id="arkMovie" hidden controls playsinline preload="none" aria-label="方舟生成的现场视频"></video>
           <a id="arkLink" hidden target="_blank" rel="noopener noreferrer">打开成片并保存</a>
         </div>
@@ -734,6 +740,18 @@
   <span class="footer-brand"><i></i>同济大学 · 工科导论 / C 组阶段性交付</span>
   <span>各组独立计次，每人每日限额由本组管理员设置 · 个人 API 独立计费 · 请勿上传敏感信息</span>
 </footer>
+<dialog id="videoConfirm" class="detail-dialog" aria-labelledby="videoConfirmTitle" aria-describedby="videoCost">
+  <h2 id="videoConfirmTitle">确认生成视频</h2>
+  <p>方舟 Seedance 2.0 Fast · 720p · 5 秒</p>
+  <img id="videoStill" alt="本次视频使用的首帧">
+  <p id="videoPrompt"></p>
+  <p id="videoCost"></p>
+  <footer>
+    <button type="button" class="btn btn-secondary" id="videoCancel" autofocus>返回修改</button>
+    <button type="button" class="btn btn-primary" id="videoSubmit">确认生成 · 扣 1 次</button>
+  </footer>
+  <a id="videoDream" target="_blank" rel="noopener noreferrer">前往即梦网页自行生成（使用个人积分） ↗</a>
+</dialog>
 <dialog id="adminPanel" class="detail-dialog" aria-labelledby="adminTitle">
         <div class="accountActions">
           <h2 id="adminTitle">用户权限与每日额度</h2>
@@ -765,7 +783,7 @@
   </div>
 </dialog>
 <script src="./teams.js?v=studio1"></script>
-<script src="./app.js?v=photo2"></script>
+<script src="./app.js?v=video3"></script>
 <script src="./report-ui.js?v=1"></script>
 </body>
 </html>
