@@ -1441,7 +1441,10 @@
       $('arkStatus').textContent='已提交 · '+result.id;
       $('arkCheck').hidden=false;$('arkCheck').disabled=false;
     }catch(e){
-      if(version===arkVersion)$('arkStatus').textContent=(e.name==='TimeoutError'?'请求超时。':e.message)+' 重试前请先核对方舟任务记录。';
+      if(version===arkVersion){
+        const uncertain=e.name==='TimeoutError'||e.message.includes('无法连接组内服务');
+        showVideoProgress(uncertain?'提交连接中断，请先在方舟控制台核对任务记录，避免重复计费。':e.message);
+      }
     }finally{
       if(version===arkVersion){arkBusy=false;enableClip();if(arkTask)pollArk();}
     }
