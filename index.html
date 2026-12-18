@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="version" content="2026.12.18-jpeg1" />
+<meta name="version" content="2026.12.18-photo2" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#1e3a8a" />
 <meta name="description" content="实验室安全分析工作台支持 Step-5、千问视觉及 DeepSeek 组合分析和个人 API，提供多图巡查、六类风险判断与报告导出。" />
@@ -502,11 +502,11 @@
   <div class="workspace">
     <section class="panel input-panel" id="input">
       <div class="panel-head"><span class="step-badge">01</span>
-        <div><h2>上传现场照片</h2><p class="panel-sub">支持 JPG、PNG、WebP，每张最多 20 MB</p></div>
+        <div><h2>上传现场照片</h2><p class="panel-sub">可选浏览器能读取的图片，每张最多 100 MB。除 20 MB 内的 JPG、PNG、WebP 外，其他图片会在本机转为静态 JPG（最长边 4096 像素）。</p></div>
       </div>
       <div class="field">
         <label class="upload-zone" id="drop" for="files">
-          <input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple />
+          <input id="files" type="file" accept="image/*" multiple />
           <span class="upload-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L8 8m4-4 4 4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
           </span>
@@ -514,7 +514,7 @@
         </label>
         <div class="thumbs" id="thumbs"></div>
         <p class="view-hint" id="viewHint" role="status"></p>
-        <input id="replaceFiles" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+        <input id="replaceFiles" type="file" accept="image/*" hidden />
       </div>
 
 
@@ -765,7 +765,7 @@
   </div>
 </dialog>
 <script src="./teams.js?v=studio1"></script>
-<script src="./app.js?v=jpeg1"></script>
+<script src="./app.js?v=photo2"></script>
 <script src="./report-ui.js?v=1"></script>
 </body>
 </html>

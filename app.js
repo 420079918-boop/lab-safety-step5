@@ -208,6 +208,18 @@
       $('activeTeam').textContent='小组权限已变更';$('sharingHint').textContent='请点击右上角头像刷新权限。';
       verified=false;hasArk=false;syncArk();reports.clear();$('identity').textContent='组内模型未授权';$('quota').textContent='';updateRunState();
     }
+    // The default group's JSON endpoint accepts the same analysis without an archive.
+    // Only this precise pre-charge failure is safe to resubmit.
+    if(path==='analyze'&&originTeam==='default'&&files.length&&response.status===503&&
+       result.error==='原图保存失败，未提交模型。'){
+      signal.throwIfAborted();
+      if(!confirm('原图暂时无法保存，本次尚未扣次。是否继续分析？组内记录将只保存报告，照片仍会发给所选模型，提交扣 1 次。'))throw Error(result.error);
+      signal.throwIfAborted();
+      if(session!==token||originTeam!==teamId)throw Error('账号或小组已切换。');
+      const report=await groupRequest(path,data,signal);
+      report.recordWarning='本次原图未归档。'+(report.recordWarning||'');
+      return report;
+    }
     if(!response.ok||(['analyze','check'].includes(path)&&!Number.isInteger(result.remaining)))throw Error(result.error||'组内服务未返回有效结果，请稍后再试。');
     return result;
   }
@@ -741,7 +753,7 @@
       if(list.format!=='lab-bottle-1'||!Array.isArray(list.hits)||!list.hits.every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h)))throw Error();
       const batch=[...images];
       await Promise.all(batch.map(async item=>{
-        const hash=await crypto.subtle.digest('SHA-256',await (item.original||item.file).arrayBuffer());
+        const hash=await crypto.subtle.digest('SHA-256',await (item.sourceFile||item.original||item.file).arrayBuffer());
         item.bottleHash=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
       }));
       if(version!==listVersion)return;
@@ -883,14 +895,58 @@
     if(item.dataUrl)URL.revokeObjectURL(item.dataUrl);
     item.dataUrl='';item.imageCache=item.detailCache=null;
   }
+  const maxSourceBytes=100*1024*1024;
+  async function compatiblePhoto(file){
+    const b=new Uint8Array(await file.slice(0,512).arrayBuffer());
+    const header=String.fromCharCode(...b);
+    let type='';
+    if(b[0]===255&&b[1]===216&&b[2]===255)type='image/jpeg';
+    else if([137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v))type='image/png';
+    else if(header.startsWith('RIFF')&&header.slice(8,12)==='WEBP')type='image/webp';
+    else if(/<svg[\s>]/i.test(header))type='image/svg+xml';
+    // Leave unknown types unlabelled so the browser can sniff the bytes.
+    const source=file.type===type?file:file.slice(0,file.size,type);
+    if(file.size<=20*1024*1024){
+      if(type==='image/png')return source;
+      if(type==='image/webp'&&b.length>=24&&new DataView(b.buffer).getUint32(4,true)+8===file.size)return source;
+      if(type==='image/jpeg'){
+        try{return await uploadPhoto(source);}
+        catch{/* Re-encode a decodable JPEG with an incomplete trailer. */}
+      }
+    }
+    const url=URL.createObjectURL(source);
+    try{
+      const img=new Image();img.src=url;await img.decode();
+      const w=img.naturalWidth,h=img.naturalHeight;
+      if(!w||!h)throw Error();
+      const canvas=document.createElement('canvas');
+      for(let edge=4096;edge>=1024;edge/=2){
+        const scale=Math.min(1,edge/Math.max(w,h));
+        canvas.width=Math.max(1,Math.round(w*scale));
+        canvas.height=Math.max(1,Math.round(h*scale));
+        const ctx=canvas.getContext('2d');
+        ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        const result=await new Promise(done=>canvas.toBlob(done,'image/jpeg',0.94));
+        if(result&&result.size<=20*1024*1024)return result;
+      }
+      throw Error();
+    }finally{URL.revokeObjectURL(url);}
+  }
   async function loadItem(item){
     if(!item||!item.file||controller)return;
     releaseItem(item);
     const token=item.loadToken;
     item.status='loading';item.error='';
-    item.dataUrl=URL.createObjectURL(item.file);
-    const img=new Image();img.src=item.dataUrl;
     try{
+      if(!item.original){
+        item.sourceFile ||= item.file;
+        const photo=await compatiblePhoto(item.sourceFile);
+        if(token!==item.loadToken)return;
+        item.file=photo;
+      }
+      item.dataUrl=URL.createObjectURL(item.file);
+      const img=new Image();img.src=item.dataUrl;
       await img.decode();
       if(token!==item.loadToken)return;
       item.width=img.naturalWidth;item.height=img.naturalHeight;
@@ -900,7 +956,7 @@
       vision.prepare(item,depthSel.value,null).catch(()=>{});
     }catch(e){
       if(token!==item.loadToken)return;
-      releaseItem(item);item.status='error';item.error='图片解码失败，请更换图片';
+      releaseItem(item);item.status='error';item.error='浏览器无法读取或转换，请另存为 JPG 或 PNG';
     }
     renderThumbs();
   }
@@ -911,19 +967,18 @@
     if(!files.length){showError('没有找到可添加的图片文件。');return;}
     const slots=freeSlots();
     if(slots<=0){showError('整图与框选区域合计最多 4 个。请先取消框选或移除一张图片。');return;}
-    const accepted=[];let skipped=0,tooLarge=0;
+    const accepted=[];let tooLarge=0;
     for(const f of files){
-      if(!/^image\/(jpeg|png|webp)$/.test(f.type)){skipped++;continue;}
-      if(f.size>20*1024*1024){tooLarge++;continue;}
+      if(f.type&&!f.type.startsWith('image/')&&!/\.(jpe?g|png|webp|gif|bmp|avif|heic|heif|svg|tiff?|ico)$/i.test(f.name)&&f.type!=='application/octet-stream')continue;
+      if(f.size>maxSourceBytes){tooLarge++;continue;}
       if(accepted.length>=slots)break;
       accepted.push(f);
     }
     const notes=[];
-    if(skipped)notes.push('已忽略 '+skipped+' 个非图片文件');
-    if(tooLarge)notes.push('已忽略 '+tooLarge+' 个超过 20 MB 的文件');
+    if(tooLarge)notes.push('已忽略 '+tooLarge+' 个超过 100 MB 的文件');
     if(files.length>slots&&accepted.length===slots)notes.push('整图和框选共用 4 个视图，超出部分未添加');
     if(notes.length)showError(notes.join('；')+'。');
-    if(!accepted.length){updateRunState();return;}
+    if(!accepted.length){if(!notes.length)showError('请选择图片文件。');updateRunState();return;}
     const newItems=accepted.map(function(file){return {demo,id:++imageSeq,name:file.name||'粘贴图片',file:file,dataUrl:'',status:'loading',error:'',loadToken:0};});
     invalidateResult();images.push.apply(images,newItems);renderThumbs();return Promise.all(newItems.map(loadItem));
   }
@@ -949,8 +1004,7 @@
   replaceInput.addEventListener('change',function(){
     const file=replaceInput.files&&replaceInput.files[0];replaceInput.value='';
     if(!file||replaceIndex===null||replaceIndex<0||replaceIndex>=images.length)return;
-    if(!/^image\/(jpeg|png|webp)$/.test(file.type)){showError('替换文件仅支持 JPG、PNG 或 WebP。');replaceIndex=null;return;}
-    if(file.size>20*1024*1024){showError('替换图片不能超过 20 MB。');replaceIndex=null;return;}
+    if(file.size>maxSourceBytes){showError('替换图片不能超过 100 MB。');replaceIndex=null;return;}
     const item={id:++imageSeq,name:file.name||'替换图片',file:file,dataUrl:'',status:'loading',error:'',loadToken:0};
     releaseItem(images[replaceIndex]);images[replaceIndex]=item;replaceIndex=null;invalidateResult();renderThumbs();loadItem(item);
   });
@@ -968,7 +1022,7 @@
   document.addEventListener('paste',function(event){
     if($('workspace').hidden||controller||document.querySelector('dialog[open]'))return;
     const items=Array.from(event.clipboardData&&event.clipboardData.items||[]);const files=[];
-    items.forEach(function(item){if(item.kind==='file'&&/^image\/(jpeg|png|webp)$/.test(item.type)){const f=item.getAsFile();if(f)files.push(f);}});
+    items.forEach(function(item){if(item.kind==='file'){const f=item.getAsFile();if(f)files.push(f);}});
     if(!files.length)return;
     event.preventDefault();dropZone.classList.add('paste-hint');setTimeout(function(){dropZone.classList.remove('paste-hint');},700);addFiles(files);
   });
@@ -1232,8 +1286,8 @@
       const pending=images.find(x=>x.file===file);
       if(pending){$('clipImage').value=pending.id;syncFrame();}
       await adding;
-      const item=images.find(x=>x.file===file&&x.status==='ready');
-      if(!item){$('shotStatus').textContent='添加失败，请检查工作台剩余空间及图片格式（JPG、PNG、WebP，每张最多 20 MB）。';return;}
+      const item=images.find(x=>x===pending&&x.status==='ready');
+      if(!item){$('shotStatus').textContent='添加失败，请检查工作台剩余空间及图片格式（浏览器可读取的图片，每张最多 100 MB）。';return;}
       $('clipImage').value=item.id;
       $('clipImage').onchange();
     };
