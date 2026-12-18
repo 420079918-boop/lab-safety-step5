@@ -155,13 +155,40 @@
     updateSummary();
     $('quota').textContent='今日个人剩余 '+result.personalRemaining+' / '+result.personalLimit+' 次，已用 '+result.personalUsed+' 次。北京时间零点重置。';
   }
+  // Some photo apps append private data after the JPEG end marker. Skip
+  // length-delimited segments so an embedded EXIF thumbnail cannot end the main image.
+  async function uploadPhoto(file){
+    if(file.type!=='image/jpeg')return file;
+    const tail=new Uint8Array(await file.slice(-2).arrayBuffer());
+    if(tail[0]===0xff&&tail[1]===0xd9)return file;
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    if(bytes[0]!==0xff||bytes[1]!==0xd8)return file;
+    let offset=2,scanned=false;
+    while(offset<bytes.length){
+      const marker=bytes.indexOf(0xff,offset);
+      if(marker<0||(!scanned&&marker!==offset))break;
+      offset=marker+1;
+      while(bytes[offset]===0xff)offset++;
+      const code=bytes[offset++];
+      if(code===0xd9&&scanned)return file.slice(0,offset,file.type);
+      if(code===0||code===1||(code>=0xd0&&code<=0xd7))continue;
+      if(code===0xda)scanned=true;
+      const length=bytes[offset]*256+bytes[offset+1];
+      if(!(length>=2))break;
+      offset+=length;
+    }
+    throw Error('JPEG 图片缺少完整的结束标记，请重新导出为 JPG 或 PNG 后上传。');
+  }
   async function groupRequest(path,data,signal,files=[]){
     const session=token,originTeam=teamId;
     const payload=JSON.stringify({team:teamId,...data,token});
     const body=files.length?new FormData():payload;
     if(files.length){
       body.append('payload',payload);
-      files.forEach((file,i)=>body.append('photo',file,'photo-'+i));
+      for(const [i,file] of files.entries()){
+        body.append('photo',await uploadPhoto(file),'photo-'+i);
+      }
+      if(session!==token||originTeam!==teamId)throw Error('账号或小组已切换。');
     }
     let response;
     try{response=await fetch(backend+'/api/'+path,{method:'POST',redirect:'error',cache:'no-store',credentials:'omit',signal,
